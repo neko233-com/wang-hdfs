@@ -7,7 +7,7 @@
 - [x] Explicit cold exact dependency acquisition and bilingual API/agent skill with deterministic docs.
 - [ ] Actual Hadoop disposable test with verified supported cluster authentication and no user data.
 - [x] SWebHDFS native verified TLS1.3 independent two-node CA/name and destination binding, no downgrade; actual synthetic peer.
-- [ ] Post-publication exact same-source HTTPS child cold proof.
+- [x] Exact same-source public HTTPS child cold install, four-row v3 lock and source-provenance API proof.
 - [ ] Kerberos/SPNEGO/delegation authentication boundary and actual cluster proof.
 - [ ] Bounded directory batch pagination and explicit snapshot/content identity handling.
 - [ ] Explicit authorized CREATE/APPEND and DataNode admission, no hidden overwrite/replay; partial-write recovery and verified checksum.

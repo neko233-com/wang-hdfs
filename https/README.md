@@ -85,3 +85,16 @@ Generated checked bilingual API: root33 declarations/13 reviewed/20 structural
 (two globals omitted); HTTPS child9/3 reviewed supported contracts/6 structural,
 both exact locale anchors and deterministic Check. No absolute paths or secret
 initializers exported.
+
+Actual public cold same-source graph: HDFS root and HTTPS child both
+`762d7ec1b97c84bd36ab85c16375e62e88956b02`; HTTP root and HTTPS child both
+`10438542735efc1cada32c6839fe6da36e35032d`. Four exact v3 rows from two
+named public origins in isolated owned cache, strict installed consumer
+12 modules/394 functions/59 structs, ownership OK, byte-identical lock SHA
+`6a3cc08eea67295744a4bdc04c3bfb80572e81df4e1a9f2ac4f9c22e254afd04`.
+Installed child source-provenance inventory
+`f61d3d9a69471483cc8cd866f58785ec4c161e610fd535797709dab5952f2f02`
+matches all nine direct checked source entries (3 reviewed/6 structural),
+both locale anchors and deterministic Check. No additional native runtime
+execution or archive build; isolated cache removed. The preceding actual
+Kiri native proof remains the distinct scoped execution evidence.
