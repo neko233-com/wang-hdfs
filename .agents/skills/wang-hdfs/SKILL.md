@@ -31,3 +31,9 @@ in README. Generate bilingual API via tools/GenerateApi.py --wang-root
 - Generic metadata HTTP transport is deliberately private; strict external
   refusal: `WANG_GATE_COMPILER=wang python3 -B integration/CheckPrivateTransport.py`.
   Do not expose an arbitrary raw endpoint or target via HDFS.
+- `BeginListStatusBatch`/`PrepareListStatusBatchTarget`/
+  `DecodeListStatusBatch`/`ListStatusBatchLocal`: immutable scope cursor,
+  explicit raw pathSuffix startAfter, cap256 and256KiB, strict forward byte
+  order, no auto-pagination or snapshot; NameNode dfs.ls.limit controls
+  actual server size. Only synthetic loopback local. `DirectoryBatch.test.wang`
+  VM/native and `integration/RunBatchPeer.py`, external private cursor gate.

@@ -143,6 +143,72 @@
         "summary": "校验一条精确JSON DataNode位置。",
         "details": "协议权威地址已提供规范路径及固定精确查询白名单；调用方重建URI并独立验证对端，不直接转发。"
       }
+    },
+    {
+      "id": "wang-hdfs::class:DirectoryBatchCursor",
+      "en": {
+        "summary": "Immutable exact directory iteration scope.",
+        "details": "Authority/path/user/max cap, raw last suffix, seen count since resume, completion; private construction; no snapshot."
+      },
+      "zh-CN": {
+        "summary": "不可变精确目录迭代范围。",
+        "details": "端点/路径/用户/上限、原始末后缀、恢复以来计数及完成；私有构造，非快照。"
+      }
+    },
+    {
+      "id": "wang-hdfs::class:DirectoryBatchResult",
+      "en": {
+        "summary": "One checked directory batch.",
+        "details": "Exact remaining count, no partial entries on error; explicit Next cursor, no implicit pagination."
+      },
+      "zh-CN": {
+        "summary": "一个受检目录批次。",
+        "details": "精确剩余数、失败无部分条目；显式Next游标，不隐式分页。"
+      }
+    },
+    {
+      "id": "wang-hdfs::function:BeginListStatusBatch",
+      "en": {
+        "summary": "Bind exact scope and optional raw startAfter suffix.",
+        "details": "1–256 local cap, empty starts at first, trusted suffix resume; no network."
+      },
+      "zh-CN": {
+        "summary": "绑定精确范围和可选原始startAfter后缀。",
+        "details": "本地1–256项上限，空从首项，可信后缀恢复；不联网。"
+      }
+    },
+    {
+      "id": "wang-hdfs::function:PrepareListStatusBatchTarget",
+      "en": {
+        "summary": "Build exact LISTSTATUS_BATCH URI target.",
+        "details": "Raw suffix percent-encoded once, no arbitrary query or server page-size override."
+      },
+      "zh-CN": {
+        "summary": "构造精确LISTSTATUS_BATCH URI目标。",
+        "details": "原始后缀编码一次，无任意查询参数或服务器分页大小覆盖。"
+      }
+    },
+    {
+      "id": "wang-hdfs::function:DecodeListStatusBatch",
+      "en": {
+        "summary": "Strict one official DirectoryListing JSON envelope.",
+        "details": "≤256KiB, exact nonnegative int32 remaining, strict UTF8 byte progress, no duplicate/backtracking/empty-more; no partial."
+      },
+      "zh-CN": {
+        "summary": "严格单个官方DirectoryListing JSON包装。",
+        "details": "≤256KiB、精确非负int32剩余、严格UTF8字节推进，拒绝重复倒退或空且剩余；无部分。"
+      }
+    },
+    {
+      "id": "wang-hdfs::function:ListStatusBatchLocal",
+      "en": {
+        "summary": "Fetch one bounded synthetic loopback directory batch.",
+        "details": "Only 127.0.0.1:port, caller simple name not authentication, no redirect/replay or automatic next."
+      },
+      "zh-CN": {
+        "summary": "获取单个有界合成本机目录批次。",
+        "details": "仅127.0.0.1:port，调用方简单名非认证，无跳转重放或自动续页。"
+      }
     }
   ]
 }

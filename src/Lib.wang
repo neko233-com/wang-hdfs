@@ -170,3 +170,55 @@ pub fn ReadWindowLocal(nameNode:string,dataNode:string,nameNodeRpc:string,path:s
     if(data.Response.Status!=200||!Mime(data.Response.Headers,"application/octet-stream")||data.Response.Body.Len()!=plan.Count){return ReadFailure("window_mismatch",data.Response.Status,false);}
     return new ReadResult{Ok:true,Error:"",Status:200,UnknownOutcome:false,Data:data.Response.Body,Offset:offset,NextOffset:plan.NextOffset,Eof:plan.Eof};
 }
+
+// Explicit WebHDFS LISTSTATUS_BATCH cursor. NameNode dfs.ls.limit controls
+// server page size; maxEntries is a local cap, not an invented wire parameter.
+pub class DirectoryBatchCursor { readonly Ok:bool; readonly Error:string; readonly Authority:string; readonly Path:string; readonly User:string; readonly MaxEntries:int32; readonly StartAfter:string; readonly SeenEntries:int64; readonly Complete:bool; readonly ScopeId:string; private readonly seal:string; }
+pub class DirectoryBatchResult { Ok:bool; Error:string; Status:int64; UnknownOutcome:bool; Files:List<FileStatus>; RemainingEntries:int32; Next:DirectoryBatchCursor; }
+fn safeSuffix(value:string,allowEmpty:bool)->bool{return SafeText(value,1024,allowEmpty)&&value!="."&&value!=".."&&!value.Contains("/")&&!value.Contains("\\");}
+fn batchAuthority(authority:string)->bool{
+    if(!SafeIdentity(authority,260,true)||authority!=authority.ToLower()){return false;}const address=uri.parse("https://"+authority);
+    if(!address.ok||address.host==""||address.host.StartsWith("[")||address.path!=""||address.has_query||address.has_fragment){return false;}
+    if(address.port==""){return authority==address.host;}const port=Decimal(address.port);return port>=1&&port<=65535&&authority==address.host+":"+ToString(port);
+}
+fn batchCounted(value:string)->string{return ToString(value.AsBytes().Len())+":"+value;}
+fn batchScopeId(authority:string,path:string,user:string,maxEntries:int32)->string{return Crypto.Sha256("wang-hdfs-list-batch/1\n"+batchCounted(authority)+batchCounted(path)+batchCounted(user)+batchCounted(ToString(maxEntries)));}
+fn badBatchCursor(code:string)->DirectoryBatchCursor{return new DirectoryBatchCursor{Ok:false,Error:code,Authority:"",Path:"",User:"",MaxEntries:0,StartAfter:"",SeenEntries:0,Complete:false,ScopeId:"",seal:""};}
+fn makeBatchCursor(authority:string,path:string,user:string,maxEntries:int32,after:string,seen:int64,complete:bool)->DirectoryBatchCursor{return new DirectoryBatchCursor{Ok:true,Error:"",Authority:authority,Path:path,User:user,MaxEntries:maxEntries,StartAfter:after,SeenEntries:seen,Complete:complete,ScopeId:batchScopeId(authority,path,user,maxEntries),seal:"checked-directory-batch"};}
+// startAfter is one exact raw pathSuffix (empty starts at first entry),
+// caller may explicitly resume from a trusted prior suffix. SeenEntries only
+// counts this traversal, not a snapshot or directory total.
+pub fn BeginListStatusBatch(authority:string,path:string,user:string,startAfter:string,maxEntries:int32)->DirectoryBatchCursor{
+    if(!batchAuthority(authority)||EncodedPath(path)==""||!SafeIdentity(user,64,false)||!safeSuffix(startAfter,true)||maxEntries<1||maxEntries>256){return badBatchCursor("invalid_batch_scope");}
+    const cursor=makeBatchCursor(authority,path,user,maxEntries,startAfter,0,false);if(PrepareListStatusBatchTarget(cursor)==""){return badBatchCursor("batch_target_limit");}return cursor;
+}
+fn validBatchCursor(cursor:DirectoryBatchCursor)->bool{return cursor.Ok&&cursor.seal=="checked-directory-batch"&&batchAuthority(cursor.Authority)&&EncodedPath(cursor.Path)!=""&&SafeIdentity(cursor.User,64,false)&&safeSuffix(cursor.StartAfter,true)&&cursor.MaxEntries>=1&&cursor.MaxEntries<=256&&cursor.SeenEntries>=0&&cursor.ScopeId==batchScopeId(cursor.Authority,cursor.Path,cursor.User,cursor.MaxEntries);}
+pub fn PrepareListStatusBatchTarget(cursor:DirectoryBatchCursor)->string{
+    if(!validBatchCursor(cursor)||cursor.Complete){return "";}var target=EncodedPath(cursor.Path)+"?op=LISTSTATUS_BATCH&user.name="+uri.escape(cursor.User);if(cursor.StartAfter!=""){target+="&startAfter="+uri.escape(cursor.StartAfter);}
+    if(target.AsBytes().Len()+cursor.Authority.AsBytes().Len()+9>4096){return "";}return target;
+}
+fn batchFailure(code:string,status:int64,uncertain:bool)->DirectoryBatchResult{return new DirectoryBatchResult{Ok:false,Error:code,Status:status,UnknownOutcome:uncertain,Files:List.New(),RemainingEntries:-1,Next:badBatchCursor(code)};}
+// Hadoop child-name ordering: strict unsigned UTF-8 byte lexical progress.
+fn suffixGreater(value:string,prior:string)->bool{const first=value.AsBytes();const second=prior.AsBytes();var count=first.Len();if(second.Len()<count){count=second.Len();}for i in 0..count{if(first[i]>second[i]){return true;}if(first[i]<second[i]){return false;}}return first.Len()>second.Len();}
+// Strict one DirectoryListing envelope. No partial rows. Current remaining
+// count may change as directory mutates; no claim of snapshot consistency.
+pub fn DecodeListStatusBatch(data:bytes,cursor:DirectoryBatchCursor)->DirectoryBatchResult{
+    if(!validBatchCursor(cursor)||cursor.Complete){return batchFailure("invalid_batch_cursor",0,false);}
+    const doc=ParseDocument(data,MetadataLimit);if(!doc.Ok||Json.Len(doc.Value)!=1||!Json.Has(doc.Value,"DirectoryListing")){return batchFailure("invalid_directory_listing",0,false);}
+    const listing=Json.Get(doc.Value,"DirectoryListing");if(Json.Type(listing)!="object"||Json.Len(listing)!=2||!Json.Has(listing,"partialListing")||!Json.Has(listing,"remainingEntries")){return batchFailure("invalid_directory_listing",0,false);}
+    const remaining=Nonnegative(listing,"remainingEntries");if(remaining<0||remaining>2147483647){return batchFailure("invalid_remaining_entries",0,false);}
+    const partial=Json.Get(listing,"partialListing");if(Json.Type(partial)!="object"||Json.Len(partial)!=1){return batchFailure("invalid_partial_listing",0,false);}
+    const wrapper=Json.Get(partial,"FileStatuses");if(Json.Type(wrapper)!="object"||Json.Len(wrapper)!=1){return batchFailure("invalid_partial_listing",0,false);}
+    const raw=Json.Get(wrapper,"FileStatus");if(Json.Type(raw)!="array"||Json.Len(raw)>cursor.MaxEntries||(Json.Len(raw)==0&&remaining>0)||cursor.SeenEntries>9223372036854775807-(Json.Len(raw) as int64)){return batchFailure("batch_count_or_progress",0,false);}
+    const files:List<FileStatus> = List.New();var previous=cursor.StartAfter;
+    for i in 0..Json.Len(raw){const parsed=ParseFile(Json.Get(raw,"["+ToString(i)+"]"),true);if(!parsed.Ok||!suffixGreater(parsed.Value.PathSuffix,previous)){return batchFailure("batch_suffix_progress",0,false);}previous=parsed.Value.PathSuffix;files.Push(parsed.Value);}
+    const next=makeBatchCursor(cursor.Authority,cursor.Path,cursor.User,cursor.MaxEntries,previous,cursor.SeenEntries+(files.Len() as int64),remaining==0);
+    if(!next.Complete&&PrepareListStatusBatchTarget(next)==""){return batchFailure("next_target_limit",0,false);}
+    return new DirectoryBatchResult{Ok:true,Error:"",Status:200,UnknownOutcome:false,Files:files,RemainingEntries:remaining as int32,Next:next};
+}
+pub fn ListStatusBatchLocal(cursor:DirectoryBatchCursor,timeoutMs:int32)->DirectoryBatchResult{
+    const target=PrepareListStatusBatchTarget(cursor);if(target==""||!LocalEndpoint(cursor.Authority)||timeoutMs<1||timeoutMs>60000){return batchFailure("invalid_local_scope",0,false);}
+    const reply=metadataFetch(cursor.Authority,target,timeoutMs);if(!reply.TransportOk){return batchFailure("transport_failed",reply.Response.Status,reply.UnknownOutcome);}
+    if(reply.Response.Status!=200||!Mime(reply.Response.Headers,"application/json")){return batchFailure("status_or_media_type",reply.Response.Status,false);}
+    const result=DecodeListStatusBatch(reply.Response.Body,cursor);if(!result.Ok){return batchFailure(result.Error,reply.Response.Status,false);}return result;
+}

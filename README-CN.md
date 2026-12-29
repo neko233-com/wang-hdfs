@@ -8,7 +8,7 @@ Wang 实现的有界只读 WebHDFS 元数据及数据窗口客户端。当前仅
 - `DecodeFileStatus` / `DecodeListStatus`：严格 JSON 包装，
   256KiB、深度16、32768 token、每对象128键，精确有符号64位整数。
   拒绝重复解码键、非法UTF8、超范围、浮点指数、错误字段或重复目录项，
-  不返回部分结果；目录最多256子项，不支持分页或单文件LISTSTATUS。
+  不返回部分结果；普通LISTSTATUS最多256子项，无单文件模式；另见迭代分页。
 - `GetFileStatusLocal` / `ListStatusLocal`：仅127.0.0.1:port，
   路径按段编码，拒绝空段、点路径、反斜杠和控制字符；合成
   user.name 不是认证，禁止真实账号凭据；无跳转和自动重试。
@@ -40,3 +40,16 @@ CA及名称，实际Kiri Linux x64静态15/15；根包保留原有有界明文�
 旧名 `MetadataFetch` 均严格编译拒绝，不执行网络。受影响的元数据
 VM/Native 各5/5，四个状态及列表实际报文用例各4/4；根 API 32项，
 13项审阅契约，19项仅结构，确定性生成检查通过。历史TLS验收不扩大。
+
+### 显式有界迭代目录分页
+
+`BeginListStatusBatch`绑定精确信任端点/路径/简单用户名及本地1–256
+项限制，空后缀从首项，可信原始单`pathSuffix`可恢复，编码一次。
+官方`DirectoryListing.partialListing.FileStatuses.FileStatus`及非负
+int32 `remainingEntries`，严格256KiB JSON、整数词法、UTF8字节
+递增，拒绝重复倒退、空而剩余或部分结果。显式不可变Next游标，
+完成后禁止再请求。剩余是服务器提示、SeenEntries为恢复以来计数，
+非快照总数；NameNode `dfs.ls.limit`管理分页大小，本地上限拒绝
+超页，无虚构查询参数。根包仅合成本机，无自动续页、重试、跳转或
+真实凭据。严格8/302/51，纯VM/Native各3/3，独立实际报文各8/8；
+私有范围反射拒绝，无超大目录或真实Hadoop，HTTPS另验。

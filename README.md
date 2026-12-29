@@ -53,7 +53,8 @@ authentication.
   data on refusal. HTTP error bodies/raw redirects are never exposed.
   Local simple-name fixture only; Kerberos/SPNEGO, delegation tokens,
   Secure WebHDFS, 307 Location forwarding, writes, HA, remote cluster
-  interoperability and large-directory pagination are explicitly unsupported.
+  interoperability and snapshot-consistent directory traversal are explicitly unsupported.
+  Explicit bounded batch pagination is separate below.
 
 Reference: [Apache Hadoop WebHDFS REST API](https://hadoop.apache.org/docs/current/hadoop-project-dist/hadoop-hdfs/WebHDFS.html)
 (GETFILESTATUS, LISTSTATUS, OPEN with noredirect).
@@ -126,3 +127,26 @@ package by strict check (no network execution). Exact affected checks: strict
 status/list wire scenarios each. Root API 32 declarations, 13 reviewed,
 19 structural-only, deterministic Check. Existing TLS proof remains scoped
 to its previously recorded source.
+
+### Explicit bounded iterative directory listing
+
+`BeginListStatusBatch(authority,path,user,startAfter,maxEntries)` binds
+exact caller-approved authority/path/simple username and local cap1–256
+entries. Optional raw single `pathSuffix` resume, empty starts first;
+`PrepareListStatusBatchTarget` percent-encodes suffix once. The official
+`LISTSTATUS_BATCH` response is `DirectoryListing.partialListing.FileStatuses.
+FileStatus` + `remainingEntries` (nonnegative int32). Strict bounded
+256KiB JSON, exact integer lexemes, UTF8 byte lexical forward progress,
+no duplicates/backtracking/empty-more or partial results. Return immutable
+`Next` cursor explicitly; completed cursor cannot request again.
+`remainingEntries` is server hint (mutation may change it), `SeenEntries`
+counts since explicit start/resume, not snapshot total. NameNode `dfs.ls.limit`
+controls server batch size; local cap rejects oversized batch (no invented
+wire limit query). Root `ListStatusBatchLocal` only synthetic loopback,
+no automatic next/retry/redirect or real credentials. Official reference:
+https://hadoop.apache.org/docs/current/hadoop-project-dist/hadoop-hdfs/WebHDFS.html#Iteratively_List_a_Directory
+Actual latest private-field Wang1.0.10 compiler2dcb5f (strict8/302/51),
+pure VM/native3/3, independent local wire8/8 each (two actual pages, exact
+UTF8 reserved suffix, wrong order/count/overflow/media/remote error/redirect/
+truncate); external direct/reflection scope seal denied. No giant listing
+or live Hadoop/cluster auth. Native HTTPS batch is separate.

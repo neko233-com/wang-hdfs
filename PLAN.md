@@ -9,7 +9,9 @@
 - [x] SWebHDFS native verified TLS1.3 independent two-node CA/name and destination binding, no downgrade; actual synthetic peer.
 - [x] Exact same-source public HTTPS child cold install, four-row v3 lock and source-provenance API proof.
 - [ ] Kerberos/SPNEGO/delegation authentication boundary and actual cluster proof.
-- [ ] Bounded directory batch pagination and explicit snapshot/content identity handling.
+- [x] Official bounded directory LISTSTATUS_BATCH immutable cursor, exact suffix progress and local synthetic actual gate.
+- [ ] Verified native HTTPS directory batch synthetic actual gate.
+- [ ] Explicit snapshot/content identity consistency and real cluster interoperability.
 - [ ] Explicit authorized CREATE/APPEND and DataNode admission, no hidden overwrite/replay; partial-write recovery and verified checksum.
 - [ ] Final native Windows x64/Linux x64 acceptance.
 - [x] Internal generic metadata transport inaccessible to external importing packages; strict negative check and affected metadata-only gates.
