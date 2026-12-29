@@ -1,0 +1,19 @@
+import "../src/Lib.wang" as hdfs;
+fn main(){
+    const args=Os.Args();AssertEq(args.Len(),3);
+    const mode=args[0];const nn=args[1];const dn=args[2];
+    if(mode=="status"||mode=="status_bad"){
+        const result=hdfs.GetFileStatusLocal(nn,"/仓库/large","fixture",1500);
+        if(mode=="status_bad"){Assert(!result.Ok);AssertEq(result.Status,200);AssertEq(result.File.Length,-1);return;}Assert(result.Ok);AssertEq(result.File.Length,9007199254740993);return;
+    }
+    if(mode=="list"||mode=="list_bad"){
+        const result=hdfs.ListStatusLocal(nn,"/仓库","fixture",4,1500);if(mode=="list_bad"){Assert(!result.Ok);AssertEq(result.Status,200);AssertEq(result.Files.Len(),0);return;}Assert(result.Ok);AssertEq(result.Files.Len(),2);AssertEq(result.Files.Get(1).PathSuffix,"second");return;
+    }
+    const result=hdfs.ReadWindowLocal(nn,dn,"nn-fixture:8020","/仓库/large","fixture",1099511627772,8,1099511627776,900);
+    if(mode=="range"){
+        Assert(result.Ok&&result.Eof);AssertEq(result.Offset,1099511627772);AssertEq(result.NextOffset,1099511627776);AssertEq(Crypto.HexEncode(result.Data),"00ff807f");
+    }else{
+        Assert(!result.Ok&&result.Data.Len()==0);
+        if(mode=="truncate"){Assert(result.UnknownOutcome);}else{Assert(!result.UnknownOutcome);}
+    }
+}

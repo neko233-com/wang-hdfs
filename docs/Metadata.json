@@ -1,0 +1,104 @@
+{
+  "format": "wang-api-metadata/1",
+  "entries": [
+    {
+      "id": "wang-hdfs::class:FileStatus",
+      "en": {
+        "summary": "Decoded exact file metadata.",
+        "details": "Signed int64 length/time/block/fileId; optional fileId -1. Not a held file snapshot."
+      },
+      "zh-CN": {
+        "summary": "解码精确文件元数据。",
+        "details": "有符号int64长度时间块大小及文件ID；可选ID缺失为-1。非持有文件快照。"
+      }
+    },
+    {
+      "id": "wang-hdfs::class:StatusResult",
+      "en": {
+        "summary": "Typed file-status outcome.",
+        "details": "Check Ok; refusal returns empty sentinel metadata, status and uncertainty separate."
+      },
+      "zh-CN": {
+        "summary": "类型化文件状态结果。",
+        "details": "检查Ok；拒绝返回空哨兵元数据，HTTP状态及不确定性分离。"
+      }
+    },
+    {
+      "id": "wang-hdfs::class:ListResult",
+      "en": {
+        "summary": "Bounded directory listing outcome.",
+        "details": "Ordered typed child entries only; invalid/cap excess returns no partial list."
+      },
+      "zh-CN": {
+        "summary": "有界目录列表结果。",
+        "details": "仅有序类型化子项；非法或超限不返回部分列表。"
+      }
+    },
+    {
+      "id": "wang-hdfs::class:ReadResult",
+      "en": {
+        "summary": "Exact read window receipt.",
+        "details": "Raw bytes, signed64 offset/next offset and expected-length Eof. No file writes or identity lock."
+      },
+      "zh-CN": {
+        "summary": "精确读取窗口回执。",
+        "details": "原始字节、有符号64位偏移及下个偏移和预期长度Eof；无文件写入或身份锁。"
+      }
+    },
+    {
+      "id": "wang-hdfs::function:DecodeFileStatus",
+      "en": {
+        "summary": "Decode strict FileStatus envelope.",
+        "details": "256KiB JSON, unique decoded keys, integer-only signed64 lexemes, required metadata. No partial result."
+      },
+      "zh-CN": {
+        "summary": "解码严格FileStatus包装。",
+        "details": "256KiB JSON，解码键唯一，有符号64位纯整数，必要元数据；无部分结果。"
+      }
+    },
+    {
+      "id": "wang-hdfs::function:DecodeListStatus",
+      "en": {
+        "summary": "Decode bounded FileStatuses wrapper.",
+        "details": "1..256 directory children, exact unique suffixes and typed metadata; no unbounded pagination."
+      },
+      "zh-CN": {
+        "summary": "解码有界FileStatuses包装。",
+        "details": "1到256目录子项，精确唯一后缀及类型化元数据；无无界分页。"
+      }
+    },
+    {
+      "id": "wang-hdfs::function:GetFileStatusLocal",
+      "en": {
+        "summary": "Fetch local diagnostic file status.",
+        "details": "Only explicit 127.0.0.1:port, synthetic simple username, exact GET and JSON. No remote auth or redirects."
+      },
+      "zh-CN": {
+        "summary": "获取本地诊断文件状态。",
+        "details": "仅显式127.0.0.1:port，合成简单用户名，精确GET及JSON；无远程认证跳转。"
+      }
+    },
+    {
+      "id": "wang-hdfs::function:ListStatusLocal",
+      "en": {
+        "summary": "Fetch bounded local directory entries.",
+        "details": "Explicit loopback and entry cap; no retry, partial result or remote auth."
+      },
+      "zh-CN": {
+        "summary": "获取有界本地目录子项。",
+        "details": "显式回环及子项上限；无重试、部分结果或远程认证。"
+      }
+    },
+    {
+      "id": "wang-hdfs::function:ReadWindowLocal",
+      "en": {
+        "summary": "Read one exact bounded WebHDFS window.",
+        "details": "Two-hop noredirect JSON admission, exact caller endpoint/path/query, rebuild URI no token; 1MiB maximum and shared deadline."
+      },
+      "zh-CN": {
+        "summary": "读取一个精确有界WebHDFS窗口。",
+        "details": "双段noredirect JSON准入，精确调用方端点路径查询，重建URI无令牌；最多1MiB及共享截止时间。"
+      }
+    }
+  ]
+}

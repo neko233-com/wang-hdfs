@@ -1,0 +1,154 @@
+import http;
+import uri;
+import jsonwire;
+import utf8;
+
+pub class FileStatus {
+    PathSuffix:string; Kind:string; Length:int64; ModificationTime:int64; AccessTime:int64; BlockSize:int64;
+    Replication:int64; Permission:string; Owner:string; Group:string; FileId:int64;
+}
+pub class StatusResult { Ok:bool; Error:string; Status:int64; UnknownOutcome:bool; File:FileStatus; }
+pub class ListResult { Ok:bool; Error:string; Status:int64; UnknownOutcome:bool; Files:List<FileStatus>; }
+pub class ReadResult { Ok:bool; Error:string; Status:int64; UnknownOutcome:bool; Data:bytes; Offset:int64; NextOffset:int64; Eof:bool; }
+class Document { Ok:bool; Value:json; }
+class ParsedStatus { Ok:bool; Value:FileStatus; }
+const MetadataLimit:int32=262144;
+const WindowLimit:int32=1048576;
+
+fn EmptyFile()->FileStatus{return new FileStatus{PathSuffix:"",Kind:"",Length:-1,ModificationTime:-1,AccessTime:-1,BlockSize:-1,Replication:-1,Permission:"",Owner:"",Group:"",FileId:-1};}
+fn StatusFailure(code:string,status:int64,uncertain:bool)->StatusResult{return new StatusResult{Ok:false,Error:code,Status:status,UnknownOutcome:uncertain,File:EmptyFile()};}
+fn ListFailure(code:string,status:int64,uncertain:bool)->ListResult{return new ListResult{Ok:false,Error:code,Status:status,UnknownOutcome:uncertain,Files:List.New()};}
+fn ReadFailure(code:string,status:int64,uncertain:bool)->ReadResult{return new ReadResult{Ok:false,Error:code,Status:status,UnknownOutcome:uncertain,Data:Bytes.New(0),Offset:-1,NextOffset:-1,Eof:false};}
+fn Decimal(value:string)->int64{
+    const b=value.AsBytes();const n=jsonwire.read_i64_window(b,0,b.Len());if(!n.ok||n.value<0||value!=ToString(n.value)){return -1;}return n.value;
+}
+fn LocalEndpoint(endpoint:string)->bool{
+    if(!endpoint.StartsWith("127.0.0.1:")||endpoint.Len()>15){return false;}
+    const port=Decimal(endpoint.Substr(10,endpoint.Len()-10));return port>=1&&port<=65535;
+}
+fn SafeIdentity(value:string,limit:int32,rpc:bool)->bool{
+    const data=value.AsBytes();if(data.Len()<1||data.Len()>limit){return false;}
+    for i in 0..data.Len(){const c=data[i];if(!((c>=65&&c<=90)||(c>=97&&c<=122)||(c>=48&&c<=57)||c==95||c==45||c==46||(rpc&&c==58))){return false;}}
+    return true;
+}
+fn SafeText(value:string,limit:int32,allowEmpty:bool)->bool{
+    const data=value.AsBytes();if((!allowEmpty&&data.Len()==0)||data.Len()>limit||!utf8.valid(data)){return false;}
+    for i in 0..data.Len(){if(data[i]<32||data[i]==127){return false;}}return true;
+}
+// Build an exact slash-preserving path, rejecting ambiguous dot/empty segments.
+fn EncodedPath(path:string)->string{
+    if(path=="/"){return "/webhdfs/v1/";}
+    if(!path.StartsWith("/")||!SafeText(path,1024,false)||path.EndsWith("/")){return "";}
+    const segments=path.Substr(1,path.Len()-1).Split("/");var result="/webhdfs/v1";
+    for i in 0..segments.Len(){const segment=segments.Get(i);if(segment==""||segment=="."||segment==".."||segment.Contains("\\")){return "";}result+="/"+uri.escape(segment);}
+    if(result.Len()>3072){return "";}return result;
+}
+fn Scope(endpoint:string,path:string,user:string,timeoutMs:int32)->bool{
+    return LocalEndpoint(endpoint)&&EncodedPath(path)!=""&&SafeIdentity(user,64,false)&&timeoutMs>=1&&timeoutMs<=60000;
+}
+fn ParseDocument(data:bytes,max:int32)->Document{
+    const invalid=new Document{Ok:false,Value:Json.Null()};
+    if(data.Len()<1||data.Len()>max){return invalid;}
+    const scan=jsonwire.scan_unique_keys_window(data,0,data.Len(),max,16,32768,128);
+    if(!scan.ok){return invalid;}
+    // This metadata subset uses integer numbers only. Prove every lexeme in
+    // int64 before DOM conversion, avoiding overflow/coercion or parse traps.
+    for i in 0..scan.tokens.Len(){const t=scan.tokens.Get(i);if(t.kind=="number"&&!jsonwire.read_i64_window(scan.data,t.start,t.end-t.start).ok){return invalid;}}
+    const v=Json.Parse(data.AsString());if(Json.Type(v)!="object"||Json.Has(v,"RemoteException")){return invalid;}
+    return new Document{Ok:true,Value:v};
+}
+fn Nonnegative(value:json,key:string)->int64{
+    const v=Json.Get(value,key);if(Json.Type(v)!="int"){return -1;}const n=Json.AsI64(v);if(n<0){return -1;}return n;
+}
+fn TextField(value:json,key:string,limit:int32,empty:bool)->bool{
+    const v=Json.Get(value,key);return Json.Type(v)=="string"&&SafeText(Json.AsString(v),limit,empty);
+}
+fn Permission(value:string)->bool{
+    const b=value.AsBytes();if(b.Len()<3||b.Len()>4){return false;}
+    for i in 0..b.Len(){if(b[i]<48||b[i]>55){return false;}}return true;
+}
+fn ParseFile(v:json,requireSuffix:bool)->ParsedStatus{
+    const invalid=new ParsedStatus{Ok:false,Value:EmptyFile()};
+    if(Json.Type(v)!="object"||!TextField(v,"pathSuffix",1024,true)||!TextField(v,"type",16,false)||!TextField(v,"owner",256,false)||!TextField(v,"group",256,false)||!TextField(v,"permission",4,false)){return invalid;}
+    const suffix=Json.AsString(Json.Get(v,"pathSuffix"));const kind=Json.AsString(Json.Get(v,"type"));const permission=Json.AsString(Json.Get(v,"permission"));
+    if((requireSuffix&&suffix=="")||suffix=="."||suffix==".."||suffix.Contains("/")||suffix.Contains("\\")||!(kind=="FILE"||kind=="DIRECTORY"||kind=="SYMLINK")||!Permission(permission)){return invalid;}
+    const length=Nonnegative(v,"length");const modified=Nonnegative(v,"modificationTime");const accessed=Nonnegative(v,"accessTime");
+    const block=Nonnegative(v,"blockSize");const replication=Nonnegative(v,"replication");
+    var fileId:int64=-1;if(Json.Has(v,"fileId")){fileId=Nonnegative(v,"fileId");if(fileId<0){return invalid;}}
+    if(length<0||modified<0||accessed<0||block<0||replication<0||replication>32767||(kind=="DIRECTORY"&&length!=0)){return invalid;}
+    return new ParsedStatus{Ok:true,Value:new FileStatus{PathSuffix:suffix,Kind:kind,Length:length,ModificationTime:modified,AccessTime:accessed,BlockSize:block,Replication:replication,Permission:permission,Owner:Json.AsString(Json.Get(v,"owner")),Group:Json.AsString(Json.Get(v,"group")),FileId:fileId}};
+}
+// Strict typed decoder: no partial status or silent integer conversion.
+pub fn DecodeFileStatus(data:bytes)->StatusResult{
+    const doc=ParseDocument(data,MetadataLimit);if(!doc.Ok||Json.Len(doc.Value)!=1||!Json.Has(doc.Value,"FileStatus")){return StatusFailure("invalid_status_document",0,false);}
+    const parsed=ParseFile(Json.Get(doc.Value,"FileStatus"),false);if(!parsed.Ok||parsed.Value.PathSuffix!=""){return StatusFailure("invalid_file_status",0,false);}
+    return new StatusResult{Ok:true,Error:"",Status:200,UnknownOutcome:false,File:parsed.Value};
+}
+pub fn DecodeListStatus(data:bytes,maxEntries:int32)->ListResult{
+    if(maxEntries<1||maxEntries>256){return ListFailure("invalid_list_limit",0,false);}
+    const doc=ParseDocument(data,MetadataLimit);if(!doc.Ok||Json.Len(doc.Value)!=1||!Json.Has(doc.Value,"FileStatuses")){return ListFailure("invalid_list_document",0,false);}
+    const wrapper=Json.Get(doc.Value,"FileStatuses");
+    if(Json.Type(wrapper)!="object"||Json.Len(wrapper)!=1){return ListFailure("invalid_list_document",0,false);}
+    const raw=Json.Get(wrapper,"FileStatus");if(Json.Type(raw)!="array"){return ListFailure("invalid_list_document",0,false);}
+    if(Json.Len(raw)>maxEntries){return ListFailure("list_limit",0,false);}
+    const files:List<FileStatus> = List.New();const names:Map<string,bool> = Map.New();
+    for i in 0..Json.Len(raw){
+        const parsed=ParseFile(Json.Get(raw,"["+ToString(i)+"]"),true);
+        if(!parsed.Ok||names.Has(parsed.Value.PathSuffix)){return ListFailure("invalid_list_entry",0,false);}
+        names.Set(parsed.Value.PathSuffix,true);files.Push(parsed.Value);
+    }
+    return new ListResult{Ok:true,Error:"",Status:200,UnknownOutcome:false,Files:files};
+}
+fn Mime(headers:Map<string,string>,expected:string)->bool{
+    if(!headers.Has("content-type")){return false;}
+    const value=headers.Get("content-type").Split(";");return value.Get(0).Trim().ToLower()==expected;
+}
+fn MetadataFetch(endpoint:string,encoded:string,op:string,user:string,timeoutMs:int32)->http.BoundedBinaryFetchResult{
+    return http.FetchBytesBounded("GET","http://"+endpoint+encoded+"?op="+op+"&user.name="+uri.escape(user),Map.New(),Bytes.New(0),endpoint,timeoutMs,MetadataLimit+65536);
+}
+pub fn GetFileStatusLocal(endpoint:string,path:string,user:string,timeoutMs:int32)->StatusResult{
+    if(!Scope(endpoint,path,user,timeoutMs)){return StatusFailure("invalid_local_scope",0,false);}
+    const reply=MetadataFetch(endpoint,EncodedPath(path),"GETFILESTATUS",user,timeoutMs);
+    if(!reply.TransportOk){return StatusFailure("transport_failed",reply.Response.Status,reply.UnknownOutcome);}
+    if(reply.Response.Status!=200||!Mime(reply.Response.Headers,"application/json")){return StatusFailure("status_or_media_type",reply.Response.Status,false);}
+    const decoded=DecodeFileStatus(reply.Response.Body);if(!decoded.Ok){return StatusFailure(decoded.Error,reply.Response.Status,false);}return decoded;
+}
+pub fn ListStatusLocal(endpoint:string,path:string,user:string,maxEntries:int32,timeoutMs:int32)->ListResult{
+    if(!Scope(endpoint,path,user,timeoutMs)||maxEntries<1||maxEntries>256){return ListFailure("invalid_local_scope",0,false);}
+    const reply=MetadataFetch(endpoint,EncodedPath(path),"LISTSTATUS",user,timeoutMs);
+    if(!reply.TransportOk){return ListFailure("transport_failed",reply.Response.Status,reply.UnknownOutcome);}
+    if(reply.Response.Status!=200||!Mime(reply.Response.Headers,"application/json")){return ListFailure("status_or_media_type",reply.Response.Status,false);}
+    const decoded=DecodeListStatus(reply.Response.Body,maxEntries);if(!decoded.Ok){return ListFailure(decoded.Error,reply.Response.Status,false);}return decoded;
+}
+// Validate the one explicit noredirect JSON location. Do not forward it:
+// rebuild DataNode URI only from caller-approved endpoint/path/identity/window.
+fn AdmitLocation(data:bytes,endpoint:string,encoded:string,rpc:string,user:string,offset:int64,count:int32)->bool{
+    const doc=ParseDocument(data,16384);
+    if(!doc.Ok||Json.Len(doc.Value)!=1||!TextField(doc.Value,"Location",4096,false)){return false;}
+    const location=Json.AsString(Json.Get(doc.Value,"Location"));
+    const address=uri.parse(location);
+    if(!address.ok||address.scheme!="http"||address.has_fragment||!address.has_query||address.host+":"+address.port!=endpoint||address.path!=encoded||!location.StartsWith("http://"+endpoint+"/")){return false;}
+    if(address.query.StartsWith("&")||address.query.EndsWith("&")||address.query.Contains("&&")){return false;}
+    const fields=uri.form(address.query,5);if(!fields.ok||fields.pairs.Len()!=5){return false;}
+    const known:Map<string,string> = Map.New();
+    for i in 0..fields.pairs.Len(){const pair=fields.pairs.Get(i);if(!pair.has_equals||known.Has(pair.key)){return false;}known.Set(pair.key,pair.value);}
+    return known.Has("op")&&known.Get("op")=="OPEN"&&known.Has("offset")&&known.Get("offset")==ToString(offset)&&known.Has("length")&&known.Get("length")==ToString(count)&&known.Has("user.name")&&known.Get("user.name")==user&&known.Has("namenoderpcaddress")&&known.Get("namenoderpcaddress")==rpc;
+}
+// Exact one bounded window; expected file length is caller metadata, not a held snapshot.
+pub fn ReadWindowLocal(nameNode:string,dataNode:string,nameNodeRpc:string,path:string,user:string,offset:int64,count:int32,expectedLength:int64,timeoutMs:int32)->ReadResult{
+    if(!Scope(nameNode,path,user,timeoutMs)||!LocalEndpoint(dataNode)||!SafeIdentity(nameNodeRpc,253,true)||offset<0||count<1||count>WindowLimit||expectedLength<0||offset>expectedLength){return ReadFailure("invalid_local_scope",0,false);}
+    if(offset==expectedLength){return new ReadResult{Ok:true,Error:"",Status:0,UnknownOutcome:false,Data:Bytes.New(0),Offset:offset,NextOffset:offset,Eof:true};}
+    var actual=count;if(expectedLength-offset<count as int64){actual=(expectedLength-offset) as int32;}
+    const encoded=EncodedPath(path);
+    const query="?op=OPEN&offset="+ToString(offset)+"&length="+ToString(actual)+"&user.name="+uri.escape(user);
+    const deadline=Time.NowUs()+(timeoutMs as int64)*1000;
+    const metadata=http.FetchBytesBounded("GET","http://"+nameNode+encoded+query+"&noredirect=true",Map.New(),Bytes.New(0),nameNode,timeoutMs,16384+65536);
+    if(!metadata.TransportOk){return ReadFailure("namenode_transport",metadata.Response.Status,metadata.UnknownOutcome);}
+    if(metadata.Response.Status!=200||!Mime(metadata.Response.Headers,"application/json")||!AdmitLocation(metadata.Response.Body,dataNode,encoded,nameNodeRpc,user,offset,actual)){return ReadFailure("location_rejected",metadata.Response.Status,false);}
+    const remaining=(deadline-Time.NowUs())/1000;if(remaining<1){return ReadFailure("deadline",0,false);}
+    const data=http.FetchBytesBounded("GET","http://"+dataNode+encoded+query+"&namenoderpcaddress="+uri.escape(nameNodeRpc),Map.New(),Bytes.New(0),dataNode,remaining as int32,actual+65536);
+    if(!data.TransportOk){return ReadFailure("datanode_transport",data.Response.Status,data.UnknownOutcome);}
+    if(data.Response.Status!=200||!Mime(data.Response.Headers,"application/octet-stream")||data.Response.Body.Len()!=actual){return ReadFailure("window_mismatch",data.Response.Status,false);}
+    const next=offset+(actual as int64);
+    return new ReadResult{Ok:true,Error:"",Status:200,UnknownOutcome:false,Data:data.Response.Body,Offset:offset,NextOffset:next,Eof:next==expectedLength};
+}

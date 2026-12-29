@@ -1,0 +1,27 @@
+---
+name: wang-hdfs
+description: Bounded WebHDFS metadata and explicit loopback NameNode/DataNode read windows in Wang. Use for strict metadata and safe local fixture integration, not production HDFS authentication.
+---
+
+Read wang.toml, wang.lock, README.md and src/Lib.wang. Exact HTTP dependency
+10438542735efc1cada32c6839fe6da36e35032d. Keep reviewed pins.
+
+- DecodeFileStatus/DecodeListStatus: strict input 256KiB, depth16,
+  token32768, keys128, exact signed int64 numerical lexical windows,
+  list≤256; failure no partial metadata.
+- GetFileStatusLocal and ListStatusLocal: only explicit 127.0.0.1:port,
+  lexical HDFS path, synthetic simple user.name. No real credentials,
+  Kerberos/delegation/TLS or external service.
+- ReadWindowLocal: one bounded 1MiB window, NameNode OPEN+noredirect JSON
+  followed by only independently approved DataNode, exact path/op/offset/
+  length/user/RPC, no extra query/token or direct forwarding. One absolute
+  deadline, exact body count, no retry. Expected length is not file snapshot
+  identity/checksum; actual file consistency and durable writes caller-owned.
+- Inspect Ok/Error/UnknownOutcome; errors return no partial data.
+
+Run wang check ., wang test tests/Metadata.test.wang --strict -j 1 and
+--strict --native -j 1; WANG_GATE_COMPILER=wang python3 -B
+integration/RunLocalPeer.py. Owned tiny loopback fixtures only, never large
+files: 1TiB is logical offset, four real payload bytes. See exact receipts
+in README. Generate bilingual API via tools/GenerateApi.py --wang-root
+../wang --wang <reviewed compiler>, then --check.

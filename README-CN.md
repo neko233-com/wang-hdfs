@@ -1,0 +1,33 @@
+# wang-hdfs
+
+[English](README.md) | 简体中文 | [API](docs/api/zh-CN/index.html)
+
+Wang 实现的有界只读 WebHDFS 元数据及数据窗口客户端。当前仅允许
+显式可信的合成本机 IPv4 回环 HTTP 端点，**不是生产HDFS认证客户端**。
+
+- `DecodeFileStatus` / `DecodeListStatus`：严格 JSON 包装，
+  256KiB、深度16、32768 token、每对象128键，精确有符号64位整数。
+  拒绝重复解码键、非法UTF8、超范围、浮点指数、错误字段或重复目录项，
+  不返回部分结果；目录最多256子项，不支持分页或单文件LISTSTATUS。
+- `GetFileStatusLocal` / `ListStatusLocal`：仅127.0.0.1:port，
+  路径按段编码，拒绝空段、点路径、反斜杠和控制字符；合成
+  user.name 不是认证，禁止真实账号凭据；无跳转和自动重试。
+- `ReadWindowLocal`：1字节至1MiB窗口，64位偏移及预期总长度。
+  NameNode使用OPEN+noredirect=true，严格解析JSON Location。
+  校验调用方独立准入DataNode地址、HTTP、路径、op、offset、length、
+  user.name及namenoderpcaddress；重复或额外参数（包括delegation）
+  拒绝。绝不直接转发Location，按调用方可信参数重建下一个请求。
+  双段共用截止时间；仅200二进制且长度精确才返回窗口。
+- 调用方负责预期文件一致性、持久化、恢复、校验和。FileId/长度不是
+  快照锁，未实现文件写入、Kerberos/SPNEGO、委派令牌、TLS、HA、
+  307自动跳转或实际远程HDFS验证。
+
+参见[英文契约及验收命令](README.md)、[PLAN](PLAN.md)。
+
+实际验收：Wang 1.0.10 macOS arm64，严格所有权；纯元数据
+VM/Native各4/4，含超过2^53整型精确值及拒绝重复键、越界和目录上限。
+独立双端口WebHDFS报文场景VM/Native各15/15，新增异常元数据HTTP200
+回执和相邻成功场景各4/4（累计17个不同场景/后端，增量验收）。
+精确HTTP依赖冷安装及VM4/4、锁字节不变；最终源码API 29项，
+9项审阅双语契约，20项仅结构，确定性生成检查通过。
+1TiB仅逻辑偏移，真实窗口4字节；非实际HDFS集群或生产平台验收。

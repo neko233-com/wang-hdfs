@@ -1,0 +1,12 @@
+# wang-hdfs plan
+
+- [x] Strict bounded GETFILESTATUS / LISTSTATUS metadata decoder with exact int64 fields and no partial results.
+- [x] Explicit loopback-only simple-name diagnostic GET operations, no credentials or remote plaintext.
+- [x] OPEN noredirect JSON validation: exact allowlisted NameNode/DataNode and requested path/user/RPC/window, reconstruct URI, no credential forwarding or automatic redirect.
+- [x] One bounded window and shared deadline; tiny 1TiB logical range fixture.
+- [x] Explicit cold exact dependency acquisition and bilingual API/agent skill with deterministic docs.
+- [ ] Actual Hadoop disposable test with verified supported cluster authentication and no user data.
+- [ ] SWebHDFS native verified TLS with explicit CA, name and destination binding, no downgrade; Kerberos/delegation security boundary.
+- [ ] Bounded directory batch pagination and explicit snapshot/content identity handling.
+- [ ] Explicit authorized CREATE/APPEND and DataNode admission, no hidden overwrite/replay; partial-write recovery and verified checksum.
+- [ ] Final native Windows x64/Linux x64 acceptance.
