@@ -209,6 +209,50 @@
         "summary": "获取单个有界合成本机目录批次。",
         "details": "仅127.0.0.1:port，调用方简单名非认证，无跳转重放或自动续页。"
       }
+    },
+    {
+      "id": "wang-hdfs::function:PrepareCreate",
+      "en": {
+        "summary": "Build a bounded no-overwrite CREATE plan.",
+        "details": "ASCII unreserved path, existing parent, permission600, explicit CREATE/overwrite=false/createparent=false; 0–896KiB."
+      },
+      "zh-CN": {
+        "summary": "构造有界不覆盖 CREATE 计划。",
+        "details": "仅 ASCII 非保留路径、已有父目录、权限600、显式 CREATE、不覆盖、不创建父目录；0–896KiB。"
+      }
+    },
+    {
+      "id": "wang-hdfs::function:ValidateCreateLocation",
+      "en": {
+        "summary": "Admit only the independently approved DataNode location.",
+        "details": "Exactly seven fields, no token/doAs/extra/duplicate; target rebuilt, no redirect forwarding."
+      },
+      "zh-CN": {
+        "summary": "仅接受独立批准的 DataNode 位置。",
+        "details": "精确七字段，拒绝令牌、代理、额外或重复项；重建目标，不转发跳转。"
+      }
+    },
+    {
+      "id": "wang-hdfs::function:ValidateCreateReceipt",
+      "en": {
+        "summary": "Validate exact empty 201 and hdfs RPC/path.",
+        "details": "Not a follow-up request; invalid response after dispatch is uncertain."
+      },
+      "zh-CN": {
+        "summary": "验证精确空201和 hdfs RPC/路径。",
+        "details": "不发后续请求；尝试发送后无效响应为不确定。"
+      }
+    },
+    {
+      "id": "wang-hdfs::function:CreateFileLocal",
+      "en": {
+        "summary": "Perform one explicit two-hop loopback CREATE.",
+        "details": "No replay/overwrite/append; one deadline, private binary body <=896KiB; unknown outcome does not trigger cleanup. Synthetic VM/native19 modes."
+      },
+      "zh-CN": {
+        "summary": "执行一次显式双跳回环 CREATE。",
+        "details": "不重放、不覆盖、不追加；单期限，二进制体<=896KiB；未知结果不触发清理。合成 VM/原生各19模式。"
+      }
     }
   ]
 }

@@ -1,0 +1,15 @@
+import "../src/Lib.wang" as hdfs;
+fn loc(value:string)->bytes{return (r#"{"Location":"# + ("\""+value+"\"") + r#"}"#).AsBytes();}
+@Test
+fn ExactNoOverwritePlan(){
+ const p=hdfs.PrepareCreate("/data/file","fixture","nn:8020",4);Assert(p.Ok);AssertEq(p.FinalLocation,"hdfs://nn:8020/data/file");
+ Assert(p.NameTarget.Contains("overwrite=false&createparent=false&createflag=CREATE&noredirect=true"));Assert(p.DataTarget.EndsWith("&namenoderpcaddress=nn%3A8020"));
+ Assert(!hdfs.PrepareCreate("/","fixture","nn:8020",0).Ok);Assert(!hdfs.PrepareCreate("/data/../file","fixture","nn:8020",0).Ok);Assert(!hdfs.PrepareCreate("/file","fixture","nn:bad",0).Ok);Assert(!hdfs.PrepareCreate("/file","fixture","nn:8020",917505).Ok);
+ Assert(hdfs.PrepareCreate("/file","fixture","nn:8020",0).Ok);Assert(!hdfs.PrepareCreate("/资源","fixture","nn:8020",4).Ok);Assert(!hdfs.PrepareCreate("/a%20b","fixture","nn:8020",4).Ok);
+ const target="http://127.0.0.1:9020"+p.DataTarget;
+ Assert(hdfs.ValidateCreateLocation(loc(target),"http","127.0.0.1:9020","/data/file","fixture","nn:8020",4));
+ for replacement in ["overwrite=true","overwrite=false&delegation=secret","overwrite=false&overwrite=false"]{
+  Assert(!hdfs.ValidateCreateLocation(loc(target.Replace("overwrite=false",replacement)),"http","127.0.0.1:9020","/data/file","fixture","nn:8020",4));
+ }
+ const headers:Map<string,string> = Map.New();headers.Set("location",p.FinalLocation);Assert(hdfs.ValidateCreateReceipt(headers,201,0,"/data/file","fixture","nn:8020",4));Assert(!hdfs.ValidateCreateReceipt(headers,201,1,"/data/file","fixture","nn:8020",4));Assert(!hdfs.ValidateCreateReceipt(headers,200,0,"/data/file","fixture","nn:8020",4));
+}

@@ -222,3 +222,49 @@ pub fn ListStatusBatchLocal(cursor:DirectoryBatchCursor,timeoutMs:int32)->Direct
     if(reply.Response.Status!=200||!Mime(reply.Response.Headers,"application/json")){return batchFailure("status_or_media_type",reply.Response.Status,false);}
     const result=DecodeListStatusBatch(reply.Response.Body,cursor);if(!result.Ok){return batchFailure(result.Error,reply.Response.Status,false);}return result;
 }
+
+// Explicit small WebHDFS CREATE, existing parent only, no overwrite.
+// NameNode selects a DataNode; caller must independently authorize that exact
+// endpoint. No token, doAs, automatic retry, delete, append or overwrite.
+pub class CreatePlan { readonly Ok:bool; readonly Error:string; readonly EncodedPath:string; readonly NameTarget:string; readonly DataTarget:string; readonly FinalLocation:string; readonly User:string; readonly Rpc:string; readonly Count:int32; }
+pub class CreateResult { Ok:bool; Error:string; Status:int64; UnknownOutcome:bool; DataAttempted:bool; AcceptedBytes:int32; }
+fn createFailure(code:string,status:int64,uncertain:bool,attempted:bool)->CreateResult{return new CreateResult{Ok:false,Error:code,Status:status,UnknownOutcome:uncertain,DataAttempted:attempted,AcceptedBytes:0};}
+fn createRpc(value:string)->bool{
+    if(!SafeIdentity(value,253,true)){return false;}const parts=value.Split(":");if(parts.Len()!=2||parts.Get(0)==""){return false;}const port=Decimal(parts.Get(1));return port>=1&&port<=65535;
+}
+pub fn PrepareCreate(path:string,user:string,rpc:string,count:int32)->CreatePlan{
+    const encoded=EncodedPath(path);
+    if(path=="/"||encoded==""||encoded!="/webhdfs/v1"+path||!SafeIdentity(user,64,false)||!createRpc(rpc)||count<0||count>917504){return new CreatePlan{Ok:false,Error:"invalid_create_scope",EncodedPath:"",NameTarget:"",DataTarget:"",FinalLocation:"",User:"",Rpc:"",Count:0};}
+    const target=encoded+"?op=CREATE&user.name="+uri.escape(user)+"&permission=600&overwrite=false&createparent=false&createflag=CREATE";
+    return new CreatePlan{Ok:true,Error:"",EncodedPath:encoded,NameTarget:target+"&noredirect=true",DataTarget:target+"&namenoderpcaddress="+uri.escape(rpc),FinalLocation:"hdfs://"+rpc+encoded.Substr(11,encoded.Len()-11),User:user,Rpc:rpc,Count:count};
+}
+pub fn ValidateCreateLocation(data:bytes,scheme:string,authority:string,path:string,user:string,rpc:string,count:int32)->bool{
+    const plan=PrepareCreate(path,user,rpc,count);if(!plan.Ok||!(scheme=="http"||scheme=="https")||authority==""){return false;}
+    const doc=ParseDocument(data,16384);if(!doc.Ok||Json.Len(doc.Value)!=1||!TextField(doc.Value,"Location",4096,false)){return false;}
+    const location=Json.AsString(Json.Get(doc.Value,"Location"));const address=uri.parse(location);var actual=address.host;if(address.port!=""){actual+=":"+address.port;}
+    if(!address.ok||address.scheme!=scheme||address.has_fragment||!address.has_query||actual!=authority||address.path!=plan.EncodedPath||!location.StartsWith(scheme+"://"+authority+"/")){return false;}
+    if(address.query.StartsWith("&")||address.query.EndsWith("&")||address.query.Contains("&&")){return false;}
+    const fields=uri.form(address.query,7);if(!fields.ok||fields.pairs.Len()!=7){return false;}
+    const known:Map<string,string> = Map.New();for i in 0..fields.pairs.Len(){const pair=fields.pairs.Get(i);if(!pair.has_equals||known.Has(pair.key)){return false;}known.Set(pair.key,pair.value);}
+    return known.Has("op")&&known.Get("op")=="CREATE"&&known.Has("user.name")&&known.Get("user.name")==user&&known.Has("permission")&&known.Get("permission")=="600"&&known.Has("overwrite")&&known.Get("overwrite")=="false"&&known.Has("createparent")&&known.Get("createparent")=="false"&&known.Has("createflag")&&known.Get("createflag")=="CREATE"&&known.Has("namenoderpcaddress")&&known.Get("namenoderpcaddress")==rpc;
+}
+// Exact final hdfs URI identity, not a redirect. No success on a nonempty
+// body or different Location even if a server already applied a mutation.
+pub fn ValidateCreateReceipt(headers:Map<string,string>,status:int64,bodyLength:int32,path:string,user:string,rpc:string,count:int32)->bool{
+    const plan=PrepareCreate(path,user,rpc,count);
+    return plan.Ok&&status==201&&bodyLength==0&&headers.Has("location")&&headers.Get("location")==plan.FinalLocation;
+}
+pub fn CreateFileLocal(nameNode:string,dataNode:string,rpc:string,path:string,user:string,body:bytes,timeoutMs:int32)->CreateResult{
+    const plan=PrepareCreate(path,user,rpc,body.Len());
+    if(!plan.Ok||!LocalEndpoint(nameNode)||!LocalEndpoint(dataNode)||nameNode==dataNode||timeoutMs<1||timeoutMs>60000){return createFailure("invalid_local_scope",0,false,false);}
+    const deadline=Time.NowUs()+(timeoutMs as int64)*1000;
+    const metadata=http.FetchBytesBounded("PUT","http://"+nameNode+plan.NameTarget,Map.New(),Bytes.New(0),nameNode,timeoutMs,81920);
+    if(!metadata.TransportOk){return createFailure("namenode_transport",metadata.Response.Status,metadata.UnknownOutcome,false);}
+    if(metadata.Response.Status!=200||!Mime(metadata.Response.Headers,"application/json")||!ValidateCreateLocation(metadata.Response.Body,"http",dataNode,path,user,rpc,body.Len())){return createFailure("location_rejected",metadata.Response.Status,false,false);}
+    const remaining=(deadline-Time.NowUs())/1000;if(remaining<1){return createFailure("deadline",0,false,false);}
+    const headers:Map<string,string> = Map.New();headers.Set("Content-Type","application/octet-stream");
+    const reply=http.FetchPutBytesWithContinueLocal("http://"+dataNode+plan.DataTarget,headers,body,dataNode,remaining as int32,65536);
+    if(!reply.TransportOk){return createFailure("datanode_transport",reply.Response.Status,reply.UnknownOutcome,reply.UnknownOutcome);}
+    if(!ValidateCreateReceipt(reply.Response.Headers,reply.Response.Status,reply.Response.Body.Len(),path,user,rpc,body.Len())){return createFailure("create_receipt_rejected",reply.Response.Status,true,true);}
+    return new CreateResult{Ok:true,Error:"",Status:201,UnknownOutcome:false,DataAttempted:true,AcceptedBytes:body.Len()};
+}

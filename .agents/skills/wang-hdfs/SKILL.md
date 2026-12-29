@@ -40,3 +40,6 @@ in README. Generate bilingual API via tools/GenerateApi.py --wang-root
 - `hdfs_https.ListStatusBatchVerified`: one cursor-bound authenticated
   NameNode TLS request, shared strict progress, no implicit pagination or
   DataNode redirect; synthetic native10/10, batch profile.
+
+- Explicit no-overwrite `CreateFileLocal(nameNode,dataNode,rpc,path,user,body,timeoutMs)`: loopback only, distinct NameNode/DataNode authorities, ASCII unreserved path, 0–896KiB binary body, permission600, existing parent only, no token/doAs. Empty NameNode PUT noredirect, strict seven-field JSON location validation, rebuilt DataNode PUT, optional one bodyless100 then exact empty201 and hdfs RPC/path Location. Invalid result after attempted DataNode dispatch is unknown; no replay/delete/append/overwrite. Actual independent synthetic VM/native19/19 each, pure1/1 each, strict8/314/54, HTTP pin9be501bf. No real Hadoop proof or large streaming. Source reference: [Apache WebHDFS CREATE](https://hadoop.apache.org/docs/current/hadoop-project-dist/hadoop-hdfs/WebHDFS.html#Create_and_Write_to_a_File).
+- 显式不覆盖 CREATE（仅回环），已有父目录、ASCII 非保留路径、0–896KiB；双节点独立授权，不转发原跳转或令牌，严格最终状态和位置。尝试 DataNode 发送后异常为不确定，不重试或删除。合成双通道各19/19，非真实集群验证。
