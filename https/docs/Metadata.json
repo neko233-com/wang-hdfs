@@ -55,6 +55,17 @@
         "summary": "两个节点独立验证 TLS，显式有界不覆盖 WebHDFS CREATE。",
         "details": "已有父目录、ASCII 非保留路径、权限600、简单身份、0–896KiB正文。不转发跳转、令牌、不追加或覆盖。精确空201位置。尝试发送后未知结果不重试。Linux x64 实际合成15模式。"
       }
+    },
+    {
+      "id": "wang-hdfs-https::function:CreateFileFromHeldSourceVerified",
+      "en": {
+        "summary": "Explicit no-overwrite CREATE from one held regular file over independently verified TLS nodes.",
+        "details": "Exact caller length 1 byte–6GiB, <=64KiB sequential windows, source size checks before/between/after, one deadline; no reopen/replay. Same-size source rewrite not detected. SourceClosed independent; accepted only on exact201. Synthetic native 1MiB+1, 15 modes."
+      },
+      "zh-CN": {
+        "summary": "单个持有的普通文件经独立 TLS 节点验证，显式不覆盖 CREATE。",
+        "details": "调用方精确长度1字节–6GiB，<=64KiB顺序窗口，发送前/中/后校验长度，单期限；不重开或重放。同长度原地修改不可检测。SourceClosed 独立，精确201才确认写入。Linux x64 合成1MiB+1、15模式。"
+      }
     }
   ]
 }

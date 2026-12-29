@@ -15,7 +15,7 @@ trap 'rm -rf -- "$scratch"' EXIT HUP INT TERM
 mkdir "$scratch/app" "$scratch/run"
 export WANG_HOME="$scratch/cache" GIT_TERMINAL_PROMPT=0
 profile="${WANG_HDFS_NATIVE_PROFILE:-standard}"
-case "$profile" in standard) fixture=NativeGate;; batch) fixture=NativeBatchGate;; create) fixture=NativeCreateGate; http_pin=9be501bf0fae9df267ceb480c91050b86bba401d;; *) echo "unsupported gate profile" >&2; exit 2;; esac
+case "$profile" in standard) fixture=NativeGate;; batch) fixture=NativeBatchGate;; create) fixture=NativeCreateGate; http_pin=9be501bf0fae9df267ceb480c91050b86bba401d;; stream) fixture=NativeStreamCreateGate; http_pin=9697fb051a748dc016437ac3d7295254a0d5a1cb;; *) echo "unsupported gate profile" >&2; exit 2;; esac
 cp "$script_root/tests/$fixture.wang" "$scratch/app/Main.wang"
 cat > "$scratch/app/wang.toml" <<'MANIFEST'
 [package]
@@ -58,4 +58,8 @@ for node in nn dn; do
  rm "$node-ca.key" "$node-ca.pem" "$node.csr" "$node.ext"
 done
 [[ -z "$(docker --context kiri ps -q)" ]];sleep 2;[[ -z "$(docker --context kiri ps -q)" ]]
-docker --context kiri run --rm --pull=never --platform linux/amd64 --network none --memory 256m --cpus 1 --pids-limit 128 --mount type=bind,src="$scratch/run",dst=/bench,readonly --workdir /bench ubuntu:24.04 timeout -k 3s 35s /bench/peer /bench/client/wang-hdfs-https-gate
+if [[ "$profile" == stream ]]; then
+ docker --context kiri run --rm --pull=never --platform linux/amd64 --network none --memory 256m --cpus 1 --pids-limit 128 --tmpfs /fixture:rw,size=8m,mode=0700 --mount type=bind,src="$scratch/run",dst=/bench,readonly --workdir /fixture ubuntu:24.04 timeout -k 3s 17s sh -c 'cp /bench/nn.der /bench/dn.der . && /bench/peer /bench/client/wang-hdfs-https-gate'
+else
+ docker --context kiri run --rm --pull=never --platform linux/amd64 --network none --memory 256m --cpus 1 --pids-limit 128 --mount type=bind,src="$scratch/run",dst=/bench,readonly --workdir /bench ubuntu:24.04 timeout -k 3s 35s /bench/peer /bench/client/wang-hdfs-https-gate
+fi

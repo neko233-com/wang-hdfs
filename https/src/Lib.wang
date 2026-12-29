@@ -2,6 +2,7 @@ import hdfs;
 import http;
 import https;
 import uri;
+import fs;
 fn StatusFailure(code:string,status:int64,uncertain:bool)->hdfs.StatusResult{return new hdfs.StatusResult{Ok:false,Error:code,Status:status,UnknownOutcome:uncertain,File:new hdfs.FileStatus{PathSuffix:"",Kind:"",Length:-1,ModificationTime:-1,AccessTime:-1,BlockSize:-1,Replication:-1,Permission:"",Owner:"",Group:"",FileId:-1}};}
 fn ListFailure(code:string,status:int64,uncertain:bool)->hdfs.ListResult{return new hdfs.ListResult{Ok:false,Error:code,Status:status,UnknownOutcome:uncertain,Files:List.New()};}
 fn ReadFailure(code:string,status:int64,uncertain:bool)->hdfs.ReadResult{return new hdfs.ReadResult{Ok:false,Error:code,Status:status,UnknownOutcome:uncertain,Data:Bytes.New(0),Offset:-1,NextOffset:-1,Eof:false};}
@@ -78,4 +79,50 @@ pub fn CreateFileVerified(nameHost:string,nameEndpoint:string,nameTrusted:string
     if(!reply.TransportOk){return createFailure("datanode_transport_or_trust",reply.Response.Status,reply.UnknownOutcome,reply.UnknownOutcome);}
     if(!hdfs.ValidateCreateReceipt(reply.Response.Headers,reply.Response.Status,reply.Response.Body.Len(),path,user,rpc,body.Len())){return createFailure("create_receipt_rejected",reply.Response.Status,true,true);}
     return new hdfs.CreateResult{Ok:true,Error:"",Status:201,UnknownOutcome:false,DataAttempted:true,AcceptedBytes:body.Len()};
+}
+
+// Held-source bounded stream receipt. SourceClosed reports local descriptor
+// custody independently of the remote outcome; accepted bytes only on 201.
+pub class CreateStreamResult { Ok:bool; Error:string; Status:int64; UnknownOutcome:bool; DataAttempted:bool; AcceptedBytes:int64; SourceClosed:bool; }
+fn streamFailure(code:string,status:int64,uncertain:bool,attempted:bool)->CreateStreamResult{return new CreateStreamResult{Ok:false,Error:code,Status:status,UnknownOutcome:uncertain,DataAttempted:attempted,AcceptedBytes:0,SourceClosed:true};}
+fn exactSourceSize(handle:int64,length:int64)->bool{const size=fs.byte_reader_size(handle);return Result.IsOk(size)&&Result.UnwrapOr(size,-1 as int64)==length;}
+fn createHeld(nameHost:string,nameEndpoint:string,nameTrusted:string,nameCa:bytes,dataHost:string,dataEndpoint:string,dataTrusted:string,dataCa:bytes,rpc:string,path:string,user:string,handle:int64,length:int64,timeoutMs:int32)->CreateStreamResult{
+    const plan=hdfs.PrepareCreate(path,user,rpc,0);
+    const headers:Map<string,string> = Map.New();headers.Set("Content-Type","application/octet-stream");
+    if(!plan.Ok||nameHost==dataHost||nameEndpoint==dataEndpoint||timeoutMs<1||timeoutMs>60000||nameCa.Len()<1||nameCa.Len()>16384||dataCa.Len()<1||dataCa.Len()>16384||length<1||length>6442450944||!exactSourceSize(handle,length)){return streamFailure("invalid_stream_scope",0,false,false);}
+    if(!http.PrepareHttpsBytesRequest("PUT","https://"+nameHost+plan.NameTarget,Map.New(),Bytes.New(0),nameEndpoint,nameTrusted).Ok||!http.PrepareHttpsFixedLengthPut("https://"+dataHost+plan.DataTarget,headers,length,dataEndpoint,dataTrusted).Ok){return streamFailure("invalid_https_scope",0,false,false);}
+    const deadline=Time.NowUs()+(timeoutMs as int64)*1000;
+    const meta=https.FetchBytesBounded("PUT","https://"+nameHost+plan.NameTarget,Map.New(),Bytes.New(0),nameEndpoint,nameTrusted,nameCa,timeoutMs,81920);
+    if(!meta.TransportOk){return streamFailure("namenode_transport_or_trust",meta.Response.Status,meta.UnknownOutcome,false);}
+    if(meta.Response.Status!=200||!Mime(meta.Response.Headers,"application/json")||!hdfs.ValidateCreateLocation(meta.Response.Body,"https",dataHost,path,user,rpc,0)){return streamFailure("location_rejected",meta.Response.Status,false,false);}
+    if(!exactSourceSize(handle,length)){return streamFailure("source_size_changed",0,false,false);}
+    const remaining=(deadline-Time.NowUs())/1000;if(remaining<1){return streamFailure("deadline",0,false,false);}
+    const stream=https.OpenFixedLengthPutWithContinue("https://"+dataHost+plan.DataTarget,headers,length,dataEndpoint,dataTrusted,dataCa,remaining as int32,65536);
+    if(!stream.Ready()){return streamFailure("datanode_transport_or_trust",0,stream.UnknownOutcome(),stream.UnknownOutcome());}
+    var offset:int64=0;
+    while(offset<length){
+        var count:int64=65536;if(length-offset<count){count=length-offset;}
+        if(!exactSourceSize(handle,length)){stream.Abort();return streamFailure("source_size_changed",0,true,true);}
+        const read=fs.read_byte_reader_range(handle,offset,count);
+        if(!Result.IsOk(read)){stream.Abort();return streamFailure("source_read_failed",0,true,true);}
+        const payload=Result.UnwrapOr(read,Bytes.New(0));if(payload.Len()!=(count as int32)){stream.Abort();return streamFailure("source_short_read",0,true,true);}
+        if(!stream.WriteWindow(payload)){stream.Abort();return streamFailure("stream_write_failed",0,true,true);}
+        offset+=count;
+    }
+    if(!exactSourceSize(handle,length)||offset!=length){stream.Abort();return streamFailure("source_size_changed",0,true,true);}
+    const reply=stream.Finish();
+    if(!reply.TransportOk){return streamFailure("datanode_transport",reply.Response.Status,true,true);}
+    if(!hdfs.ValidateCreateReceipt(reply.Response.Headers,reply.Response.Status,reply.Response.Body.Len(),path,user,rpc,0)){return streamFailure("create_receipt_rejected",reply.Response.Status,true,true);}
+    return new CreateStreamResult{Ok:true,Error:"",Status:201,UnknownOutcome:false,DataAttempted:true,AcceptedBytes:length,SourceClosed:true};
+}
+// Admit one regular held source through Fs, known exact positive length,
+// sequential <=64KiB windows, one deadline and no reopening/replay.
+// Caller must keep file contents immutable: size checks do not detect
+// in-place same-size rewrites or promise a snapshot.
+pub fn CreateFileFromHeldSourceVerified(nameHost:string,nameEndpoint:string,nameTrusted:string,nameCa:bytes,dataHost:string,dataEndpoint:string,dataTrusted:string,dataCa:bytes,rpc:string,path:string,user:string,sourcePath:string,length:int64,timeoutMs:int32)->CreateStreamResult{
+    if(length<1||length>6442450944){return streamFailure("invalid_source_length",0,false,false);}
+    const opened=fs.open_byte_reader(sourcePath);if(!Result.IsOk(opened)){return streamFailure("source_open_failed",0,false,false);}
+    const handle=Result.UnwrapOr(opened,0 as int64);
+    const result=createHeld(nameHost,nameEndpoint,nameTrusted,nameCa,dataHost,dataEndpoint,dataTrusted,dataCa,rpc,path,user,handle,length,timeoutMs);
+    const closed=fs.close_byte_reader(handle);result.SourceClosed=Result.IsOk(closed)&&Result.UnwrapOr(closed,false);return result;
 }
