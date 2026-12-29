@@ -14,7 +14,9 @@ scratch=$(mktemp -d /tmp/wang-hdfs-https-gate.XXXXXX)
 trap 'rm -rf -- "$scratch"' EXIT HUP INT TERM
 mkdir "$scratch/app" "$scratch/run"
 export WANG_HOME="$scratch/cache" GIT_TERMINAL_PROMPT=0
-cp "$script_root/tests/NativeGate.wang" "$scratch/app/Main.wang"
+profile="${WANG_HDFS_NATIVE_PROFILE:-standard}"
+case "$profile" in standard) fixture=NativeGate;; batch) fixture=NativeBatchGate;; *) echo "unsupported gate profile" >&2; exit 2;; esac
+cp "$script_root/tests/$fixture.wang" "$scratch/app/Main.wang"
 cat > "$scratch/app/wang.toml" <<'MANIFEST'
 [package]
 name = "wang-hdfs-https-gate"
@@ -45,7 +47,7 @@ PY
 "$WANG_GATE_COMPILER" build-bin "$scratch/app" --backend native --no-plugins --target x86_64-unknown-linux-musl -o "$scratch/run/client"
 file "$scratch/run/client/wang-hdfs-https-gate"
 shasum -a256 "$WANG_GATE_COMPILER" "$WANG_TLS_STATIC_ARCHIVE" "$WANG_TLS_UNWIND_ARCHIVE" "$scratch/run/client/wang-hdfs-https-gate"
-GOOS=linux GOARCH=amd64 CGO_ENABLED=0 GOTOOLCHAIN=local go build -o "$scratch/run/peer" "$script_root/tests/NativeGate.go"
+GOOS=linux GOARCH=amd64 CGO_ENABLED=0 GOTOOLCHAIN=local go build -o "$scratch/run/peer" "$script_root/tests/$fixture.go"
 cd "$scratch/run"
 for node in nn dn; do
  openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -days 1 -sha256 -subj "/CN=Ephemeral $node Gate CA" -addext 'basicConstraints=critical,CA:TRUE' -addext 'keyUsage=critical,keyCertSign,cRLSign' -keyout "$node-ca.key" -out "$node-ca.pem" >/dev/null 2>&1

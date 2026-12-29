@@ -150,3 +150,7 @@ pure VM/native3/3, independent local wire8/8 each (two actual pages, exact
 UTF8 reserved suffix, wrong order/count/overflow/media/remote error/redirect/
 truncate); external direct/reflection scope seal denied. No giant listing
 or live Hadoop/cluster auth. Native HTTPS batch is separate.
+
+Optional `hdfs_https.ListStatusBatchVerified` actual native Linux x64 TLS1.3
+synthetic10/10; see [verified receipt](https/README.md). Root batch remains
+local diagnostic only.

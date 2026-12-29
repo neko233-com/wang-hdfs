@@ -10,7 +10,7 @@
 - [x] Exact same-source public HTTPS child cold install, four-row v3 lock and source-provenance API proof.
 - [ ] Kerberos/SPNEGO/delegation authentication boundary and actual cluster proof.
 - [x] Official bounded directory LISTSTATUS_BATCH immutable cursor, exact suffix progress and local synthetic actual gate.
-- [ ] Verified native HTTPS directory batch synthetic actual gate.
+- [x] Verified native HTTPS directory batch synthetic actual gate, exact two pages and trust/progress refusals.
 - [ ] Explicit snapshot/content identity consistency and real cluster interoperability.
 - [ ] Explicit authorized CREATE/APPEND and DataNode admission, no hidden overwrite/replay; partial-write recovery and verified checksum.
 - [ ] Final native Windows x64/Linux x64 acceptance.

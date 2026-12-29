@@ -53,3 +53,6 @@ int32 `remainingEntries`，严格256KiB JSON、整数词法、UTF8字节
 超页，无虚构查询参数。根包仅合成本机，无自动续页、重试、跳转或
 真实凭据。严格8/302/51，纯VM/Native各3/3，独立实际报文各8/8；
 私有范围反射拒绝，无超大目录或真实Hadoop，HTTPS另验。
+
+可选`hdfs_https.ListStatusBatchVerified`实际Linux x64 TLS1.3合成10/10，
+参见[验收](https/README-CN.md)；根包仍只本机诊断。

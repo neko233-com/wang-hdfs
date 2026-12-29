@@ -33,6 +33,17 @@
         "summary": "读取已验证双段SWebHDFS窗口。",
         "details": "独立NameNode和DataNode CA名称数字端点、精确Location路径查询、重建HTTPS URI、共用截止、计数≤1MiB；无凭据转发。"
       }
+    },
+    {
+      "id": "wang-hdfs-https::function:ListStatusBatchVerified",
+      "en": {
+        "summary": "Read one explicit immutable directory cursor batch over verified native HTTPS.",
+        "details": "Independent trusted NameNode endpoint/name/DER CA, strict bound and forward suffix parser, no DataNode redirect/automatic next; simple user is not authentication."
+      },
+      "zh-CN": {
+        "summary": "经验证原生HTTPS读取一个显式不可变目录游标批次。",
+        "details": "独立可信NameNode端点/名称/DER CA、严格限制及后缀推进，不进行DataNode跳转或自动续页；简单用户非认证。"
+      }
     }
   ]
 }

@@ -98,3 +98,21 @@ matches all nine direct checked source entries (3 reviewed/6 structural),
 both locale anchors and deterministic Check. No additional native runtime
 execution or archive build; isolated cache removed. The preceding actual
 Kiri native proof remains the distinct scoped execution evidence.
+
+### Verified iterative directory batch
+
+`ListStatusBatchVerified(endpoint,name,ca,cursor,timeoutMs)` accepts root
+immutable `BeginListStatusBatch` cursor (exact authority/path/user/max cap),
+uses independent NameNode trust and shared strict `DirectoryListing` parser.
+One GET only; raw suffix encoded once, explicit Next, no DataNode, automatic
+continuation/retry/redirect, authentication credentials or snapshot claim.
+Actual native Linux x64 Kiri TLS1.3 independent Go NameNode **10/10**: two
+actual pages with exact UTF8 reserved suffix, out-of-order, empty-more,
+remaining overflow, escaped duplicate JSON, redirect, truncate, wrong
+CA/name without HTTP and wrong scope without TCP. Strict12/409/61, compiler
+SHA256 `2dcb5f22773f6d4a134db167619eaa9b3b5f58f4fabc22b122f50b03136f3882`,
+ELF SHA256 `3302a504cb177d46e2e4c9715b3f86659b049f356c30a3a59f3bbfb30ee2fd6c`,
+TLS archive SHA256 `9bda5bfc1e5182466f9e6c549024d1f9ea379581528a81cf1ae3f8aca7ab0292`.
+21MiB owned scratch cleaned; no real Hadoop, Kerberos or giant listing.
+Use `WANG_HDFS_NATIVE_PROFILE=batch ./scripts/RunNativeGate.sh <pin>` and
+explicit reviewed compiler+prebuilt archives, no duplicate build.

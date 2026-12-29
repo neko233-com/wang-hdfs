@@ -37,3 +37,6 @@ in README. Generate bilingual API via tools/GenerateApi.py --wang-root
   order, no auto-pagination or snapshot; NameNode dfs.ls.limit controls
   actual server size. Only synthetic loopback local. `DirectoryBatch.test.wang`
   VM/native and `integration/RunBatchPeer.py`, external private cursor gate.
+- `hdfs_https.ListStatusBatchVerified`: one cursor-bound authenticated
+  NameNode TLS request, shared strict progress, no implicit pagination or
+  DataNode redirect; synthetic native10/10, batch profile.

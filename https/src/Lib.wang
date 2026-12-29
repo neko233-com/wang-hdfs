@@ -49,3 +49,14 @@ pub fn ReadWindowVerified(nameHost:string,nameEndpoint:string,nameTrusted:string
     if(data.Response.Status!=200||!Mime(data.Response.Headers,"application/octet-stream")||data.Response.Body.Len()!=plan.Count){return ReadFailure("window_mismatch",data.Response.Status,false);}
     return new hdfs.ReadResult{Ok:true,Error:"",Status:200,UnknownOutcome:false,Data:data.Response.Body,Offset:offset,NextOffset:plan.NextOffset,Eof:plan.Eof};
 }
+
+fn batchFailure(code:string,status:int64,uncertain:bool)->hdfs.DirectoryBatchResult{return new hdfs.DirectoryBatchResult{Ok:false,Error:code,Status:status,UnknownOutcome:uncertain,Files:List.New(),RemainingEntries:-1,Next:hdfs.BeginListStatusBatch("","","","",0)};}
+// One explicit independently authenticated NameNode batch; no DataNode hop
+// or redirect. Cursor successor only created by shared strict parser.
+pub fn ListStatusBatchVerified(endpoint:string,name:string,ca:bytes,cursor:hdfs.DirectoryBatchCursor,timeoutMs:int32)->hdfs.DirectoryBatchResult{
+    const target=hdfs.PrepareListStatusBatchTarget(cursor);if(timeoutMs<1||timeoutMs>60000||!ValidPolicy(cursor.Authority,endpoint,name,ca,target)){return batchFailure("invalid_https_scope",0,false);}
+    const reply=https.FetchBytesBounded("GET","https://"+cursor.Authority+target,Map.New(),Bytes.New(0),endpoint,name,ca,timeoutMs,327680);
+    if(!reply.TransportOk){return batchFailure("transport_or_trust_failed",reply.Response.Status,reply.UnknownOutcome);}
+    if(reply.Response.Status!=200||!Mime(reply.Response.Headers,"application/json")){return batchFailure("status_or_media_type",reply.Response.Status,false);}
+    const result=hdfs.DecodeListStatusBatch(reply.Response.Body,cursor);if(!result.Ok){return batchFailure(result.Error,reply.Response.Status,false);}return result;
+}

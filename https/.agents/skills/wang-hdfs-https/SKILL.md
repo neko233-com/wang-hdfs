@@ -23,3 +23,10 @@ scripts/RunNativeGate.sh exact full HDFS source with reviewed compiler/
 archive/unwind environment. No archive rebuild or public network beyond
 explicit reviewed package acquisition. Previous exact receipt README;
 1TiB logical offset four real payload bytes.
+
+- `ListStatusBatchVerified`: immutable root `BeginListStatusBatch` cursor,
+  one trusted NameNode HTTPS GET, exact raw suffix progress and local cap;
+  NameNode dfs.ls.limit controls server batch, remaining hint no snapshot.
+  Explicit Next, no DataNode/redirect/retry. Actual native Linux x64
+  synthetic10/10, latest compiler with private fields; `WANG_HDFS_NATIVE_PROFILE=batch`
+  exact gate. No real credentials or giant listing.
