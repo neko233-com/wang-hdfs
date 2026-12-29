@@ -2,7 +2,7 @@
 name = "wang-hdfs-https"
 version = "0.1.0"
 entry = "src/Lib.wang"
-description = "Optional verified native TLS1.3 WebHDFS read-only client"
+description = "Optional verified native TLS1.3 WebHDFS read and explicit bounded no-overwrite CREATE client"
 
 [dependencies]
 hdfs = { git = "https://github.com/neko233-com/wang-hdfs", branch = "main" }

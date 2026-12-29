@@ -126,3 +126,6 @@ Installed child API10 entries/4 reviewed matches direct deterministic EN/ZH
 Check; provenance SHA256
 `4dba31072c5306b2bc9b9bcde07a6543e85a814c772a882d81534314669c7379`.
 1.3MiB owned cold scratch removed; actual TLS10/10 separate source proof.
+
+- `CreateFileVerified(nameHost,nameEndpoint,nameTrusted,nameCa,dataHost,dataEndpoint,dataTrusted,dataCa,rpc,path,user,body,timeoutMs)`: explicit no-overwrite existing-parent CREATE only, ASCII-unreserved path, 0–896KiB binary body, permission600; independent verified TLS1.3 trust/dial scope for NameNode/DataNode, exact noredirect location and strict optional 100 then empty 201 hdfs RPC/path. No automatic retry/redirect/delete, token, append, overwrite or real cluster guarantee. Wrong trust sends no HTTP to that node; uncertain DataNode outcome never replays. Actual synthetic native Linux x64 Kiri15/15, strict12/435/65, ELF SHA256 0d0301a4a72ee97114e91b30c70d895373d95e55577f5c813e4113a41b381473. HTTP exact 9be501bf0fae9df267ceb480c91050b86bba401d. Reproduce with `WANG_HDFS_NATIVE_PROFILE=create scripts/RunNativeGate.sh <exact-public-pin>` and reviewed compiler/archive.
+- 明确双节点 TLS 验证、小文件不覆盖 CREATE；已有父目录、ASCII 非保留路径、小正文，严格最终回执；无重试、转发、删除、追加或覆盖。独立 Linux x64 原生15/15，非真实集群证明。

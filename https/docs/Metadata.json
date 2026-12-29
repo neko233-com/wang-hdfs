@@ -44,6 +44,17 @@
         "summary": "经验证原生HTTPS读取一个显式不可变目录游标批次。",
         "details": "独立可信NameNode端点/名称/DER CA、严格限制及后缀推进，不进行DataNode跳转或自动续页；简单用户非认证。"
       }
+    },
+    {
+      "id": "wang-hdfs-https::function:CreateFileVerified",
+      "en": {
+        "summary": "Explicit bounded no-overwrite WebHDFS CREATE over independently verified TLS nodes.",
+        "details": "Existing parent, ASCII-unreserved path, permission600, simple identity only, 0–896KiB body. No redirect replay, token, append or overwrite. Exact empty 201 Location. Uncertain post-dispatch failure is never retried. Linux x64 actual synthetic15 modes."
+      },
+      "zh-CN": {
+        "summary": "两个节点独立验证 TLS，显式有界不覆盖 WebHDFS CREATE。",
+        "details": "已有父目录、ASCII 非保留路径、权限600、简单身份、0–896KiB正文。不转发跳转、令牌、不追加或覆盖。精确空201位置。尝试发送后未知结果不重试。Linux x64 实际合成15模式。"
+      }
     }
   ]
 }

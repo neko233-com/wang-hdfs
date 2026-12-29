@@ -60,3 +60,22 @@ pub fn ListStatusBatchVerified(endpoint:string,name:string,ca:bytes,cursor:hdfs.
     if(reply.Response.Status!=200||!Mime(reply.Response.Headers,"application/json")){return batchFailure("status_or_media_type",reply.Response.Status,false);}
     const result=hdfs.DecodeListStatusBatch(reply.Response.Body,cursor);if(!result.Ok){return batchFailure(result.Error,reply.Response.Status,false);}return result;
 }
+
+fn createFailure(code:string,status:int64,uncertain:bool,attempted:bool)->hdfs.CreateResult{return new hdfs.CreateResult{Ok:false,Error:code,Status:status,UnknownOutcome:uncertain,DataAttempted:attempted,AcceptedBytes:0};}
+// Explicit independently authenticated TLS1.3 CREATE; simple identity only.
+// No credentials, overwrite, parent creation, redirect following or replay.
+pub fn CreateFileVerified(nameHost:string,nameEndpoint:string,nameTrusted:string,nameCa:bytes,dataHost:string,dataEndpoint:string,dataTrusted:string,dataCa:bytes,rpc:string,path:string,user:string,body:bytes,timeoutMs:int32)->hdfs.CreateResult{
+    const plan=hdfs.PrepareCreate(path,user,rpc,body.Len());
+    if(!plan.Ok||nameHost==dataHost||nameEndpoint==dataEndpoint||timeoutMs<1||timeoutMs>60000||nameCa.Len()<1||nameCa.Len()>16384||dataCa.Len()<1||dataCa.Len()>16384){return createFailure("invalid_https_scope",0,false,false);}
+    const headers:Map<string,string> = Map.New();headers.Set("Content-Type","application/octet-stream");
+    if(!http.PrepareHttpsBytesRequest("PUT","https://"+nameHost+plan.NameTarget,Map.New(),Bytes.New(0),nameEndpoint,nameTrusted).Ok||!http.PrepareHttpsBytesRequest("PUT","https://"+dataHost+plan.DataTarget,headers,body,dataEndpoint,dataTrusted).Ok){return createFailure("invalid_https_scope",0,false,false);}
+    const deadline=Time.NowUs()+(timeoutMs as int64)*1000;
+    const meta=https.FetchBytesBounded("PUT","https://"+nameHost+plan.NameTarget,Map.New(),Bytes.New(0),nameEndpoint,nameTrusted,nameCa,timeoutMs,81920);
+    if(!meta.TransportOk){return createFailure("namenode_transport_or_trust",meta.Response.Status,meta.UnknownOutcome,false);}
+    if(meta.Response.Status!=200||!Mime(meta.Response.Headers,"application/json")||!hdfs.ValidateCreateLocation(meta.Response.Body,"https",dataHost,path,user,rpc,body.Len())){return createFailure("location_rejected",meta.Response.Status,false,false);}
+    const remaining=(deadline-Time.NowUs())/1000;if(remaining<1){return createFailure("deadline",0,false,false);}
+    const reply=https.FetchPutBytesWithContinue("https://"+dataHost+plan.DataTarget,headers,body,dataEndpoint,dataTrusted,dataCa,remaining as int32,65536);
+    if(!reply.TransportOk){return createFailure("datanode_transport_or_trust",reply.Response.Status,reply.UnknownOutcome,reply.UnknownOutcome);}
+    if(!hdfs.ValidateCreateReceipt(reply.Response.Headers,reply.Response.Status,reply.Response.Body.Len(),path,user,rpc,body.Len())){return createFailure("create_receipt_rejected",reply.Response.Status,true,true);}
+    return new hdfs.CreateResult{Ok:true,Error:"",Status:201,UnknownOutcome:false,DataAttempted:true,AcceptedBytes:body.Len()};
+}

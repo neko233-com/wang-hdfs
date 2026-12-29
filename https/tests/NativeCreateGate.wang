@@ -1,0 +1,12 @@
+import hdfs_https;
+import fs;
+fn main(){
+ const args=Os.Args();AssertEq(args.Len(),3);const mode=args[0];const nn=args[1];const dn=args[2];
+ var name="nn.fixture";var data="dn.fixture";var nameCa=Crypto.HexDecodeBytes(fs.read_bytes("nn.der"));var dataCa=Crypto.HexDecodeBytes(fs.read_bytes("dn.der"));if(mode=="wrong_nn_ca"){nameCa=dataCa;}if(mode=="wrong_dn_ca"){dataCa=nameCa;}if(mode=="wrong_dn_name"){data="wrong.fixture";}
+ var dataHost=data+":"+dn.Split(":")[1];if(mode=="scope"){dataHost="other.fixture:"+dn.Split(":")[1];}
+ const reply=hdfs_https.CreateFileVerified(name+":"+nn.Split(":")[1],nn,name,nameCa,dataHost,dn,data,dataCa,"nn:8020","/data/file","fixture",Crypto.HexDecodeBytes("00ff807f"),1200);
+ if(mode=="valid"||mode=="final_only"){Assert(reply.Ok&&reply.DataAttempted&&!reply.UnknownOutcome);AssertEq(reply.AcceptedBytes,4);}
+ else if(mode=="wrong_final"||mode=="duplicate_final"||mode=="body_final"||mode=="exists"||mode=="truncate"){Assert(!reply.Ok&&reply.DataAttempted&&reply.UnknownOutcome);}
+ else{Assert(!reply.Ok&&!reply.DataAttempted&&!reply.UnknownOutcome);AssertEq(reply.AcceptedBytes,0);}
+ Io.Println("PASS "+mode);
+}
