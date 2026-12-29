@@ -1,0 +1,87 @@
+# wang-hdfs-https (optional native TLS child)
+
+English | [简体中文](README-CN.md) | [API (EN)](docs/api/en/index.html) | [API (中文)](docs/api/zh-CN/index.html)
+
+Verified native Linux x64 musl TLS1.3 transport for bounded typed read-only
+WebHDFS operations. Root wang-hdfs remains TLS-free and local diagnostic
+only. **No production HDFS authentication**: simple user.name is a
+caller-chosen synthetic identity, not Kerberos/SPNEGO/delegation credentials.
+Do not use real cluster credentials; no actual HDFS cluster acceptance.
+
+- GetFileStatusVerified, ListStatusVerified: explicit independently trusted
+  HTTPS Host, numeric IPv4:port dial endpoint, trusted SAN name and one DER CA;
+  root exact metadata path/type/list cap. TLS1.3/HTTP1.1 authenticated before
+  any HTTP data; no DNS, remote redirect, automatic retry or plaintext fallback.
+- ReadWindowVerified: separate NameNode and DataNode host/port, SAN name,
+  numeric dial endpoint and DER CA (can be different CAs). Both structural
+  policies admitted before any request. NameNode OPEN noredirect=true uses
+  verified TLS and root pure plan. Require exact HTTP200 JSON Location,
+  canonical HTTPS authority/path/requested offset/count/simple user/RPC
+  and five exact decoded query keys. Reject wrong scheme/host/path/operation,
+  fragments, duplicate queries or JSON, unknown/delegation parameters and
+  307 redirect. **Never forward Location or credentials**: reconstruct
+  DataNode URI from caller-approved scope, then independently verify its
+  TLS name and CA before sending that request. One shared deadline,
+  exact complete 200 application/octet-stream and expected count, ≤1MiB.
+  A short final requested window is intentional; body shorter than required
+  rejects with no partial data.
+- Root typed metadata bound 256KiB and exact signed64 counters; expected
+  length and FileId metadata are not snapshot lock/checksum. Caller owns
+  immutable file policy, durable output, resume, consent and recovery.
+  No writes, no arbitrary paths, no actual HDFS auth/HA/remote integration,
+  no VM/WBC/macOS/Windows native secure loader. Unknown attempted transport
+  outcome separate; no hidden retry.
+
+## Exact source and opt-in
+
+Caller explicitly chooses both root/child pairs at their same immutable
+respective source:
+
+```toml
+hdfs = { git = "https://github.com/neko233-com/wang-hdfs", branch = "main" }
+hdfs_https = { git_package = { origin = "https://github.com/neko233-com/wang-hdfs", branch = "main", subdir = "https" } }
+http = { git = "https://github.com/neko233-com/wang-http", branch = "main" }
+https = { git_package = { origin = "https://github.com/neko233-com/wang-http", branch = "main", subdir = "https" } }
+```
+
+Exact reviewed declaring lock HTTP pin
+`10438542735efc1cada32c6839fe6da36e35032d`.
+Install `wang get . --install hdfs_https --commit <reviewed HDFS SHA>
+--install https --commit 10438542735efc1cada32c6839fe6da36e35032d --reachable`.
+Child must not record self-referential future root lock; consumer owns
+v3. Only supported secure native x86_64-unknown-linux-musl using explicitly
+reviewed TLS static archive and matching libunwind. No implicit archive
+build/download or non-native fallback.
+
+Replay local gate with absolute reviewed WANG_GATE_COMPILER,
+WANG_TLS_STATIC_ARCHIVE and WANG_TLS_UNWIND_ARCHIVE:
+`https/scripts/RunNativeGate.sh <reviewed full HDFS SHA>`. Exact isolated
+public acquisition, strict source, native build, tiny independent Go peer,
+two disposable CAs, Kiri cached Ubuntu Linux x64 network-none, 256MiB/one
+CPU; cleanup own scratch. No real storage credentials/cluster or changes.
+
+## Actual native receipt
+
+Exact Wang1.0.10 compiler
+`b0f1664c7dc80e63d75d9bc056843f7ec85a7c25c75868f59c0381fcb2a8baed`,
+trusted TLS archive
+`9bda5bfc1e5182466f9e6c549024d1f9ea379581528a81cf1ae3f8aca7ab0292`,
+libunwind `18ad5e6b1b383da0f07b64e94f68f20021412490d38835e99268569a03c7f449`,
+static x64 ELF `16648b0a062a7b0f71a8306a0e6c98bc28ed4cc5984b84f504d9fa9cc4ebe09e`.
+Strict consumer 12 modules/394 functions/59 structs. Actual independent
+two-listener TLS1.3 Kiri 15/15: status/list, 1TiB logical final 4-byte
+range, wrong status/NameNode CA, wrong DataNode CA/name, mismatched
+DataNode scope predispatch neither socket, downgrade, wrong authority,
+delegation token, escaped duplicate JSON, 307 refusal, truncated and short
+body. Each success verifies own SNI/ALPN, exact path/query and absence of
+auth/cookie; refused locations no DataNode dial; no HTTP data on trust
+failure or hidden replay. Source exact reviewed HTTP archive and production
+root/child source snapshot via owned local path graph; 21MiB local scratch
+removed, Kiri container auto-removed. Root affected VM/native5/5 pure and
+11 selected local wire scenarios each after shared plan refactor. No actual
+Hadoop cluster, Kerberos, delegation, production or other native targets.
+
+Generated checked bilingual API: root33 declarations/13 reviewed/20 structural
+(two globals omitted); HTTPS child9/3 reviewed supported contracts/6 structural,
+both exact locale anchors and deterministic Check. No absolute paths or secret
+initializers exported.

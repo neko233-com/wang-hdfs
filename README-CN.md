@@ -31,3 +31,7 @@ VM/Native各4/4，含超过2^53整型精确值及拒绝重复键、越界和目�
 精确HTTP依赖冷安装及VM4/4、锁字节不变；最终源码API 29项，
 9项审阅双语契约，20项仅结构，确定性生成检查通过。
 1TiB仅逻辑偏移，真实窗口4字节；非实际HDFS集群或生产平台验收。
+
+可选[原生HTTPS子包](https/README-CN.md)独立验证NameNode/DataNode
+CA及名称，实际Kiri Linux x64静态15/15；根包保留原有有界明文诊断。
+没有真实Hadoop/Kerberos/委派令牌或其他原生平台验收。

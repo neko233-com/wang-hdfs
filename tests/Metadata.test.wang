@@ -35,3 +35,19 @@ fn LocalScopeAndEofNoNetwork(){
     const eof=hdfs.ReadWindowLocal("127.0.0.1:9","127.0.0.1:10","nn:8020","/x","fixture",1099511627776,4,1099511627776,5);
     Assert(eof.Ok&&eof.Eof&&eof.Data.Len()==0);AssertEq(eof.NextOffset,1099511627776);
 }
+@Test
+fn SharedReadPlanAndLocationPolicy(){
+    const plan=hdfs.PrepareRead("/仓库/large","fixture",1099511627772,8,1099511627776);
+    Assert(plan.Ok&&plan.Eof);AssertEq(plan.Count,4);AssertEq(plan.NextOffset,1099511627776);
+    AssertEq(plan.EncodedPath,"/webhdfs/v1/%E4%BB%93%E5%BA%93/large");
+    const target=hdfs.PrepareMetadataTarget("/仓库","fixture","LISTSTATUS");AssertEq(target,"/webhdfs/v1/%E4%BB%93%E5%BA%93?op=LISTSTATUS&user.name=fixture");
+    AssertEq(hdfs.PrepareMetadataTarget("/../x","fixture","GETFILESTATUS"),"");
+    const url="https://dn.fixture:443"+plan.EncodedPath+plan.Query+"&namenoderpcaddress=nn-fixture%3A8020";
+    const doc=Json.Object();doc.Put("Location",Json.FromString(url));
+    const body=Json.Stringify(doc).AsBytes();
+    Assert(hdfs.ValidateDataLocation(body,"https","dn.fixture:443",plan.EncodedPath,"nn-fixture:8020","fixture",1099511627772,4));
+    Assert(!hdfs.ValidateDataLocation(body,"http","dn.fixture:443",plan.EncodedPath,"nn-fixture:8020","fixture",1099511627772,4));
+    Assert(!hdfs.ValidateDataLocation(body,"https","other:443",plan.EncodedPath,"nn-fixture:8020","fixture",1099511627772,4));
+    doc.Put("Location",Json.FromString(url+"&delegation=disallowed"));
+    Assert(!hdfs.ValidateDataLocation(Json.Stringify(doc).AsBytes(),"https","dn.fixture:443",plan.EncodedPath,"nn-fixture:8020","fixture",1099511627772,4));
+}

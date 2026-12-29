@@ -1,0 +1,38 @@
+{
+  "format": "wang-api-metadata/1",
+  "entries": [
+    {
+      "id": "wang-hdfs-https::function:GetFileStatusVerified",
+      "en": {
+        "summary": "Fetch typed file metadata over verified TLS1.3.",
+        "details": "Trusted independent CA/name/numeric endpoint and exact path/simple user; no HDFS authentication or redirects."
+      },
+      "zh-CN": {
+        "summary": "通过已验证TLS1.3获取类型化文件元数据。",
+        "details": "独立可信CA名称数字端点及精确路径简单用户名；无HDFS认证或跳转。"
+      }
+    },
+    {
+      "id": "wang-hdfs-https::function:ListStatusVerified",
+      "en": {
+        "summary": "Fetch bounded directory metadata over verified TLS.",
+        "details": "Exact assigned host/name/CA, typed child cap ≤256 and no partial results. No authenticated Kerberos/delegation."
+      },
+      "zh-CN": {
+        "summary": "通过已验证TLS获取有界目录元数据。",
+        "details": "精确指定主机名称CA，类型化子项≤256，无部分结果；无Kerberos委派认证。"
+      }
+    },
+    {
+      "id": "wang-hdfs-https::function:ReadWindowVerified",
+      "en": {
+        "summary": "Read a verified two-hop SWebHDFS window.",
+        "details": "Independent NameNode/DataNode CA/name/numeric endpoint, exact Location path/query, rebuild HTTPS URI, one shared deadline, count≤1MiB. No credential forwarding."
+      },
+      "zh-CN": {
+        "summary": "读取已验证双段SWebHDFS窗口。",
+        "details": "独立NameNode和DataNode CA名称数字端点、精确Location路径查询、重建HTTPS URI、共用截止、计数≤1MiB；无凭据转发。"
+      }
+    }
+  ]
+}

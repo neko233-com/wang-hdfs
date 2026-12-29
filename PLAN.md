@@ -6,7 +6,9 @@
 - [x] One bounded window and shared deadline; tiny 1TiB logical range fixture.
 - [x] Explicit cold exact dependency acquisition and bilingual API/agent skill with deterministic docs.
 - [ ] Actual Hadoop disposable test with verified supported cluster authentication and no user data.
-- [ ] SWebHDFS native verified TLS with explicit CA, name and destination binding, no downgrade; Kerberos/delegation security boundary.
+- [x] SWebHDFS native verified TLS1.3 independent two-node CA/name and destination binding, no downgrade; actual synthetic peer.
+- [ ] Post-publication exact same-source HTTPS child cold proof.
+- [ ] Kerberos/SPNEGO/delegation authentication boundary and actual cluster proof.
 - [ ] Bounded directory batch pagination and explicit snapshot/content identity handling.
 - [ ] Explicit authorized CREATE/APPEND and DataNode admission, no hidden overwrite/replay; partial-write recovery and verified checksum.
 - [ ] Final native Windows x64/Linux x64 acceptance.

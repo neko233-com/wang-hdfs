@@ -1,0 +1,51 @@
+import hdfs;
+import http;
+import https;
+import uri;
+fn StatusFailure(code:string,status:int64,uncertain:bool)->hdfs.StatusResult{return new hdfs.StatusResult{Ok:false,Error:code,Status:status,UnknownOutcome:uncertain,File:new hdfs.FileStatus{PathSuffix:"",Kind:"",Length:-1,ModificationTime:-1,AccessTime:-1,BlockSize:-1,Replication:-1,Permission:"",Owner:"",Group:"",FileId:-1}};}
+fn ListFailure(code:string,status:int64,uncertain:bool)->hdfs.ListResult{return new hdfs.ListResult{Ok:false,Error:code,Status:status,UnknownOutcome:uncertain,Files:List.New()};}
+fn ReadFailure(code:string,status:int64,uncertain:bool)->hdfs.ReadResult{return new hdfs.ReadResult{Ok:false,Error:code,Status:status,UnknownOutcome:uncertain,Data:Bytes.New(0),Offset:-1,NextOffset:-1,Eof:false};}
+fn Mime(headers:Map<string,string>,expected:string)->bool{return headers.Has("content-type")&&headers.Get("content-type").Split(";").Get(0).Trim().ToLower()==expected;}
+fn ValidPolicy(host:string,endpoint:string,name:string,ca:bytes,target:string)->bool{
+    return target!=""&&ca.Len()>=1&&ca.Len()<=16384&&http.PrepareHttpsBytesRequest("GET","https://"+host+target,Map.New(),Bytes.New(0),endpoint,name).Ok;
+}
+fn ValidRpc(value:string)->bool{
+    const b=value.AsBytes();if(b.Len()<1||b.Len()>253){return false;}
+    for i in 0..b.Len(){const c=b[i];if(!((c>=65&&c<=90)||(c>=97&&c<=122)||(c>=48&&c<=57)||c==95||c==45||c==46||c==58)){return false;}}return true;
+}
+// Verified TLS transport only, caller-selected simple name, no production authentication.
+pub fn GetFileStatusVerified(host:string,endpoint:string,name:string,ca:bytes,path:string,user:string,timeoutMs:int32)->hdfs.StatusResult{
+    const target=hdfs.PrepareMetadataTarget(path,user,"GETFILESTATUS");
+    if(timeoutMs<1||timeoutMs>60000||!ValidPolicy(host,endpoint,name,ca,target)){return StatusFailure("invalid_https_scope",0,false);}
+    const reply=https.FetchBytesBounded("GET","https://"+host+target,Map.New(),Bytes.New(0),endpoint,name,ca,timeoutMs,327680);
+    if(!reply.TransportOk){return StatusFailure("transport_or_trust_failed",reply.Response.Status,reply.UnknownOutcome);}
+    if(reply.Response.Status!=200||!Mime(reply.Response.Headers,"application/json")){return StatusFailure("status_or_media_type",reply.Response.Status,false);}
+    const result=hdfs.DecodeFileStatus(reply.Response.Body);if(!result.Ok){return StatusFailure(result.Error,reply.Response.Status,false);}return result;
+}
+pub fn ListStatusVerified(host:string,endpoint:string,name:string,ca:bytes,path:string,user:string,maxEntries:int32,timeoutMs:int32)->hdfs.ListResult{
+    const target=hdfs.PrepareMetadataTarget(path,user,"LISTSTATUS");
+    if(timeoutMs<1||timeoutMs>60000||maxEntries<1||maxEntries>256||!ValidPolicy(host,endpoint,name,ca,target)){return ListFailure("invalid_https_scope",0,false);}
+    const reply=https.FetchBytesBounded("GET","https://"+host+target,Map.New(),Bytes.New(0),endpoint,name,ca,timeoutMs,327680);
+    if(!reply.TransportOk){return ListFailure("transport_or_trust_failed",reply.Response.Status,reply.UnknownOutcome);}
+    if(reply.Response.Status!=200||!Mime(reply.Response.Headers,"application/json")){return ListFailure("status_or_media_type",reply.Response.Status,false);}
+    const result=hdfs.DecodeListStatus(reply.Response.Body,maxEntries);if(!result.Ok){return ListFailure(result.Error,reply.Response.Status,false);}return result;
+}
+// Both independent node trust configurations admitted before NameNode request;
+// each actual connection authenticates its own CA/name before any HTTP data.
+pub fn ReadWindowVerified(nameHost:string,nameEndpoint:string,nameTrusted:string,nameCa:bytes,dataHost:string,dataEndpoint:string,dataTrusted:string,dataCa:bytes,nameNodeRpc:string,path:string,user:string,offset:int64,count:int32,expectedLength:int64,timeoutMs:int32)->hdfs.ReadResult{
+    const plan=hdfs.PrepareRead(path,user,offset,count,expectedLength);
+    if(!plan.Ok||timeoutMs<1||timeoutMs>60000||!ValidRpc(nameNodeRpc)){return ReadFailure("invalid_https_scope",0,false);}
+    var nameTarget=plan.EncodedPath;var dataTarget=plan.EncodedPath;
+    if(plan.Count>0){nameTarget+=plan.Query+"&noredirect=true";dataTarget+=plan.Query+"&namenoderpcaddress="+uri.escape(nameNodeRpc);}
+    if(!ValidPolicy(nameHost,nameEndpoint,nameTrusted,nameCa,nameTarget)||!ValidPolicy(dataHost,dataEndpoint,dataTrusted,dataCa,dataTarget)){return ReadFailure("invalid_https_scope",0,false);}
+    if(plan.Count==0){return new hdfs.ReadResult{Ok:true,Error:"",Status:0,UnknownOutcome:false,Data:Bytes.New(0),Offset:offset,NextOffset:offset,Eof:true};}
+    const deadline=Time.NowUs()+(timeoutMs as int64)*1000;
+    const meta=https.FetchBytesBounded("GET","https://"+nameHost+nameTarget,Map.New(),Bytes.New(0),nameEndpoint,nameTrusted,nameCa,timeoutMs,81920);
+    if(!meta.TransportOk){return ReadFailure("namenode_transport_or_trust",meta.Response.Status,meta.UnknownOutcome);}
+    if(meta.Response.Status!=200||!Mime(meta.Response.Headers,"application/json")||!hdfs.ValidateDataLocation(meta.Response.Body,"https",dataHost,plan.EncodedPath,nameNodeRpc,user,offset,plan.Count)){return ReadFailure("location_rejected",meta.Response.Status,false);}
+    const remaining=(deadline-Time.NowUs())/1000;if(remaining<1){return ReadFailure("deadline",0,false);}
+    const data=https.FetchBytesBounded("GET","https://"+dataHost+dataTarget,Map.New(),Bytes.New(0),dataEndpoint,dataTrusted,dataCa,remaining as int32,plan.Count+65536);
+    if(!data.TransportOk){return ReadFailure("datanode_transport_or_trust",data.Response.Status,data.UnknownOutcome);}
+    if(data.Response.Status!=200||!Mime(data.Response.Headers,"application/octet-stream")||data.Response.Body.Len()!=plan.Count){return ReadFailure("window_mismatch",data.Response.Status,false);}
+    return new hdfs.ReadResult{Ok:true,Error:"",Status:200,UnknownOutcome:false,Data:data.Response.Body,Offset:offset,NextOffset:plan.NextOffset,Eof:plan.Eof};
+}

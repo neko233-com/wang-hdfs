@@ -9,6 +9,7 @@ pub class FileStatus {
 }
 pub class StatusResult { Ok:bool; Error:string; Status:int64; UnknownOutcome:bool; File:FileStatus; }
 pub class ListResult { Ok:bool; Error:string; Status:int64; UnknownOutcome:bool; Files:List<FileStatus>; }
+pub class ReadPlan { Ok:bool; Error:string; EncodedPath:string; Query:string; Offset:int64; Count:int32; NextOffset:int64; Eof:bool; }
 pub class ReadResult { Ok:bool; Error:string; Status:int64; UnknownOutcome:bool; Data:bytes; Offset:int64; NextOffset:int64; Eof:bool; }
 class Document { Ok:bool; Value:json; }
 class ParsedStatus { Ok:bool; Value:FileStatus; }
@@ -42,6 +43,12 @@ fn EncodedPath(path:string)->string{
     const segments=path.Substr(1,path.Len()-1).Split("/");var result="/webhdfs/v1";
     for i in 0..segments.Len(){const segment=segments.Get(i);if(segment==""||segment=="."||segment==".."||segment.Contains("\\")){return "";}result+="/"+uri.escape(segment);}
     if(result.Len()>3072){return "";}return result;
+}
+// Reusable pure path and operation admission for explicitly trusted transport.
+pub fn PrepareMetadataTarget(path:string,user:string,op:string)->string{
+    const encoded=EncodedPath(path);
+    if(encoded==""||!SafeIdentity(user,64,false)||!(op=="GETFILESTATUS"||op=="LISTSTATUS")){return "";}
+    return encoded+"?op="+op+"&user.name="+uri.escape(user);
 }
 fn Scope(endpoint:string,path:string,user:string,timeoutMs:int32)->bool{
     return LocalEndpoint(endpoint)&&EncodedPath(path)!=""&&SafeIdentity(user,64,false)&&timeoutMs>=1&&timeoutMs<=60000;
@@ -103,52 +110,63 @@ fn Mime(headers:Map<string,string>,expected:string)->bool{
     if(!headers.Has("content-type")){return false;}
     const value=headers.Get("content-type").Split(";");return value.Get(0).Trim().ToLower()==expected;
 }
-fn MetadataFetch(endpoint:string,encoded:string,op:string,user:string,timeoutMs:int32)->http.BoundedBinaryFetchResult{
-    return http.FetchBytesBounded("GET","http://"+endpoint+encoded+"?op="+op+"&user.name="+uri.escape(user),Map.New(),Bytes.New(0),endpoint,timeoutMs,MetadataLimit+65536);
+fn MetadataFetch(endpoint:string,target:string,timeoutMs:int32)->http.BoundedBinaryFetchResult{
+    return http.FetchBytesBounded("GET","http://"+endpoint+target,Map.New(),Bytes.New(0),endpoint,timeoutMs,MetadataLimit+65536);
 }
 pub fn GetFileStatusLocal(endpoint:string,path:string,user:string,timeoutMs:int32)->StatusResult{
     if(!Scope(endpoint,path,user,timeoutMs)){return StatusFailure("invalid_local_scope",0,false);}
-    const reply=MetadataFetch(endpoint,EncodedPath(path),"GETFILESTATUS",user,timeoutMs);
+    const reply=MetadataFetch(endpoint,PrepareMetadataTarget(path,user,"GETFILESTATUS"),timeoutMs);
     if(!reply.TransportOk){return StatusFailure("transport_failed",reply.Response.Status,reply.UnknownOutcome);}
     if(reply.Response.Status!=200||!Mime(reply.Response.Headers,"application/json")){return StatusFailure("status_or_media_type",reply.Response.Status,false);}
     const decoded=DecodeFileStatus(reply.Response.Body);if(!decoded.Ok){return StatusFailure(decoded.Error,reply.Response.Status,false);}return decoded;
 }
 pub fn ListStatusLocal(endpoint:string,path:string,user:string,maxEntries:int32,timeoutMs:int32)->ListResult{
     if(!Scope(endpoint,path,user,timeoutMs)||maxEntries<1||maxEntries>256){return ListFailure("invalid_local_scope",0,false);}
-    const reply=MetadataFetch(endpoint,EncodedPath(path),"LISTSTATUS",user,timeoutMs);
+    const reply=MetadataFetch(endpoint,PrepareMetadataTarget(path,user,"LISTSTATUS"),timeoutMs);
     if(!reply.TransportOk){return ListFailure("transport_failed",reply.Response.Status,reply.UnknownOutcome);}
     if(reply.Response.Status!=200||!Mime(reply.Response.Headers,"application/json")){return ListFailure("status_or_media_type",reply.Response.Status,false);}
     const decoded=DecodeListStatus(reply.Response.Body,maxEntries);if(!decoded.Ok){return ListFailure(decoded.Error,reply.Response.Status,false);}return decoded;
 }
 // Validate the one explicit noredirect JSON location. Do not forward it:
 // rebuild DataNode URI only from caller-approved endpoint/path/identity/window.
-fn AdmitLocation(data:bytes,endpoint:string,encoded:string,rpc:string,user:string,offset:int64,count:int32)->bool{
+pub fn ValidateDataLocation(data:bytes,scheme:string,authority:string,encoded:string,rpc:string,user:string,offset:int64,count:int32)->bool{
+    if(!(scheme=="http"||scheme=="https")||authority==""||!encoded.StartsWith("/webhdfs/v1/")||!SafeIdentity(rpc,253,true)||!SafeIdentity(user,64,false)||offset<0||count<1||count>WindowLimit){return false;}
     const doc=ParseDocument(data,16384);
     if(!doc.Ok||Json.Len(doc.Value)!=1||!TextField(doc.Value,"Location",4096,false)){return false;}
     const location=Json.AsString(Json.Get(doc.Value,"Location"));
     const address=uri.parse(location);
-    if(!address.ok||address.scheme!="http"||address.has_fragment||!address.has_query||address.host+":"+address.port!=endpoint||address.path!=encoded||!location.StartsWith("http://"+endpoint+"/")){return false;}
+    var actual=address.host;if(address.port!=""){actual+=":"+address.port;}
+    if(!address.ok||address.scheme!=scheme||address.has_fragment||!address.has_query||actual!=authority||address.path!=encoded||!location.StartsWith(scheme+"://"+authority+"/")){return false;}
     if(address.query.StartsWith("&")||address.query.EndsWith("&")||address.query.Contains("&&")){return false;}
     const fields=uri.form(address.query,5);if(!fields.ok||fields.pairs.Len()!=5){return false;}
     const known:Map<string,string> = Map.New();
     for i in 0..fields.pairs.Len(){const pair=fields.pairs.Get(i);if(!pair.has_equals||known.Has(pair.key)){return false;}known.Set(pair.key,pair.value);}
     return known.Has("op")&&known.Get("op")=="OPEN"&&known.Has("offset")&&known.Get("offset")==ToString(offset)&&known.Has("length")&&known.Get("length")==ToString(count)&&known.Has("user.name")&&known.Get("user.name")==user&&known.Has("namenoderpcaddress")&&known.Get("namenoderpcaddress")==rpc;
 }
+fn PlanFailure(code:string)->ReadPlan{return new ReadPlan{Ok:false,Error:code,EncodedPath:"",Query:"",Offset:-1,Count:0,NextOffset:-1,Eof:false};}
+// Pure exact window plan. Expected length is caller metadata, not a held snapshot.
+pub fn PrepareRead(path:string,user:string,offset:int64,count:int32,expectedLength:int64)->ReadPlan{
+    const encoded=EncodedPath(path);
+    if(encoded==""||!SafeIdentity(user,64,false)||offset<0||count<1||count>WindowLimit||expectedLength<0||offset>expectedLength){return PlanFailure("invalid_read_scope");}
+    if(offset==expectedLength){return new ReadPlan{Ok:true,Error:"",EncodedPath:encoded,Query:"",Offset:offset,Count:0,NextOffset:offset,Eof:true};}
+    var actual=count;if(expectedLength-offset<count as int64){actual=(expectedLength-offset) as int32;}
+    const query="?op=OPEN&offset="+ToString(offset)+"&length="+ToString(actual)+"&user.name="+uri.escape(user);
+    const next=offset+(actual as int64);
+    return new ReadPlan{Ok:true,Error:"",EncodedPath:encoded,Query:query,Offset:offset,Count:actual,NextOffset:next,Eof:next==expectedLength};
+}
 // Exact one bounded window; expected file length is caller metadata, not a held snapshot.
 pub fn ReadWindowLocal(nameNode:string,dataNode:string,nameNodeRpc:string,path:string,user:string,offset:int64,count:int32,expectedLength:int64,timeoutMs:int32)->ReadResult{
-    if(!Scope(nameNode,path,user,timeoutMs)||!LocalEndpoint(dataNode)||!SafeIdentity(nameNodeRpc,253,true)||offset<0||count<1||count>WindowLimit||expectedLength<0||offset>expectedLength){return ReadFailure("invalid_local_scope",0,false);}
-    if(offset==expectedLength){return new ReadResult{Ok:true,Error:"",Status:0,UnknownOutcome:false,Data:Bytes.New(0),Offset:offset,NextOffset:offset,Eof:true};}
-    var actual=count;if(expectedLength-offset<count as int64){actual=(expectedLength-offset) as int32;}
-    const encoded=EncodedPath(path);
-    const query="?op=OPEN&offset="+ToString(offset)+"&length="+ToString(actual)+"&user.name="+uri.escape(user);
+    if(!LocalEndpoint(nameNode)||!LocalEndpoint(dataNode)||!SafeIdentity(nameNodeRpc,253,true)||timeoutMs<1||timeoutMs>60000){return ReadFailure("invalid_local_scope",0,false);}
+    const plan=PrepareRead(path,user,offset,count,expectedLength);
+    if(!plan.Ok){return ReadFailure(plan.Error,0,false);}
+    if(plan.Count==0){return new ReadResult{Ok:true,Error:"",Status:0,UnknownOutcome:false,Data:Bytes.New(0),Offset:offset,NextOffset:offset,Eof:true};}
     const deadline=Time.NowUs()+(timeoutMs as int64)*1000;
-    const metadata=http.FetchBytesBounded("GET","http://"+nameNode+encoded+query+"&noredirect=true",Map.New(),Bytes.New(0),nameNode,timeoutMs,16384+65536);
+    const metadata=http.FetchBytesBounded("GET","http://"+nameNode+plan.EncodedPath+plan.Query+"&noredirect=true",Map.New(),Bytes.New(0),nameNode,timeoutMs,16384+65536);
     if(!metadata.TransportOk){return ReadFailure("namenode_transport",metadata.Response.Status,metadata.UnknownOutcome);}
-    if(metadata.Response.Status!=200||!Mime(metadata.Response.Headers,"application/json")||!AdmitLocation(metadata.Response.Body,dataNode,encoded,nameNodeRpc,user,offset,actual)){return ReadFailure("location_rejected",metadata.Response.Status,false);}
+    if(metadata.Response.Status!=200||!Mime(metadata.Response.Headers,"application/json")||!ValidateDataLocation(metadata.Response.Body,"http",dataNode,plan.EncodedPath,nameNodeRpc,user,offset,plan.Count)){return ReadFailure("location_rejected",metadata.Response.Status,false);}
     const remaining=(deadline-Time.NowUs())/1000;if(remaining<1){return ReadFailure("deadline",0,false);}
-    const data=http.FetchBytesBounded("GET","http://"+dataNode+encoded+query+"&namenoderpcaddress="+uri.escape(nameNodeRpc),Map.New(),Bytes.New(0),dataNode,remaining as int32,actual+65536);
+    const data=http.FetchBytesBounded("GET","http://"+dataNode+plan.EncodedPath+plan.Query+"&namenoderpcaddress="+uri.escape(nameNodeRpc),Map.New(),Bytes.New(0),dataNode,remaining as int32,plan.Count+65536);
     if(!data.TransportOk){return ReadFailure("datanode_transport",data.Response.Status,data.UnknownOutcome);}
-    if(data.Response.Status!=200||!Mime(data.Response.Headers,"application/octet-stream")||data.Response.Body.Len()!=actual){return ReadFailure("window_mismatch",data.Response.Status,false);}
-    const next=offset+(actual as int64);
-    return new ReadResult{Ok:true,Error:"",Status:200,UnknownOutcome:false,Data:data.Response.Body,Offset:offset,NextOffset:next,Eof:next==expectedLength};
+    if(data.Response.Status!=200||!Mime(data.Response.Headers,"application/octet-stream")||data.Response.Body.Len()!=plan.Count){return ReadFailure("window_mismatch",data.Response.Status,false);}
+    return new ReadResult{Ok:true,Error:"",Status:200,UnknownOutcome:false,Data:data.Response.Body,Offset:offset,NextOffset:plan.NextOffset,Eof:plan.Eof};
 }

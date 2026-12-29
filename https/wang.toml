@@ -1,0 +1,10 @@
+[package]
+name = "wang-hdfs-https"
+version = "0.1.0"
+entry = "src/Lib.wang"
+description = "Optional verified native TLS1.3 WebHDFS read-only client"
+
+[dependencies]
+hdfs = { git = "https://github.com/neko233-com/wang-hdfs", branch = "main" }
+http = { git = "https://github.com/neko233-com/wang-http", branch = "main" }
+https = { git_package = { origin = "https://github.com/neko233-com/wang-http", branch = "main", subdir = "https" } }

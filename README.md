@@ -111,3 +111,10 @@ Generated API checked 29 entry declarations / 9 reviewed bilingual contracts /
 20 structural-only, two global initializers omitted; both anchors and
 deterministic Check passed. No real HDFS cluster, TLS, Kerberos, Windows/Linux
 native execution, writes, throughput or whole-production claim.
+
+Optional [verified native HTTPS child](https/README.md) now shares pure
+PrepareMetadataTarget/PrepareRead/ValidateDataLocation and exact root bounds.
+Separate explicit NameNode/DataNode CA/name/endpoint, verified TLS1.3 before
+HTTP; no Kerberos, delegation credentials, live Hadoop cluster, plaintext
+fallback or other native target claim. Actual native Kiri15/15; root
+pure VM/native5/5 and affected local11/11 each.

@@ -99,6 +99,50 @@
         "summary": "读取一个精确有界WebHDFS窗口。",
         "details": "双段noredirect JSON准入，精确调用方端点路径查询，重建URI无令牌；最多1MiB及共享截止时间。"
       }
+    },
+    {
+      "id": "wang-hdfs::class:ReadPlan",
+      "en": {
+        "summary": "Pure validated read-window descriptor.",
+        "details": "Encoded path, exact OPEN query/count/next offset/Eof. No transport/file identity or snapshot lock."
+      },
+      "zh-CN": {
+        "summary": "纯已校验读取窗口描述。",
+        "details": "编码路径、精确OPEN查询计数下偏移Eof，无传输文件身份或快照锁。"
+      }
+    },
+    {
+      "id": "wang-hdfs::function:PrepareMetadataTarget",
+      "en": {
+        "summary": "Prepare one exact read-only metadata path.",
+        "details": "Validated lexical path/simple username and GETFILESTATUS or LISTSTATUS only, no network."
+      },
+      "zh-CN": {
+        "summary": "准备一个精确只读元数据路径。",
+        "details": "已校验词法路径简单用户名，仅GETFILESTATUS或LISTSTATUS，无网络。"
+      }
+    },
+    {
+      "id": "wang-hdfs::function:PrepareRead",
+      "en": {
+        "summary": "Prepare an exact bounded OPEN window.",
+        "details": "Signed64 offset/expected length, count≤1MiB, explicit final-short window and EOF, no I/O."
+      },
+      "zh-CN": {
+        "summary": "准备精确有界OPEN窗口。",
+        "details": "有符号64位偏移预期长度，计数≤1MiB，显式末尾短窗口及EOF，无I/O。"
+      }
+    },
+    {
+      "id": "wang-hdfs::function:ValidateDataLocation",
+      "en": {
+        "summary": "Validate one exact JSON DataNode location.",
+        "details": "Scheme/authority/provided canonical path and fixed exact query allowlist. Caller rebuilds URI and owns independent peer trust; no direct forwarding."
+      },
+      "zh-CN": {
+        "summary": "校验一条精确JSON DataNode位置。",
+        "details": "协议权威地址已提供规范路径及固定精确查询白名单；调用方重建URI并独立验证对端，不直接转发。"
+      }
     }
   ]
 }

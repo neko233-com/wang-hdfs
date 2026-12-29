@@ -25,3 +25,6 @@ integration/RunLocalPeer.py. Owned tiny loopback fixtures only, never large
 files: 1TiB is logical offset, four real payload bytes. See exact receipts
 in README. Generate bilingual API via tools/GenerateApi.py --wang-root
 ../wang --wang <reviewed compiler>, then --check.
+- Optional native verified TLS child https/README.md, same-source HDFS
+  root+child and exact HTTP root+child. Shared pure PrepareMetadataTarget,
+  PrepareRead and ValidateDataLocation perform no I/O or authentication.
