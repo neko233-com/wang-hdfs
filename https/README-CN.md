@@ -40,3 +40,7 @@ SHA256 `4783af3bedf257feae6058be9eaeb1ccceffd1c522a153ce23f77763fa7b60a4`。
 当前官方目标为 CWANG=0 内置验证提供者，无用户外部TLS库或C工具链。测试驱动默认0，拒绝外部档案变量，独立锁缓存、仅允许Git用于锁定源码校验的PATH与干净HOME构建（无外部C编译器/工具链），实际子进程仅CWANG=0及空PATH；不自动回退。明确选择1及审核档案仅用于历史过渡兼容，不计入官方验收。上述原生TLS实测为历史外部提供者结果，stock0实际回执待独立验证。
 默认可选独立验收使用明确哈希的预构建Linux amd64 peer；缺失即报告不可用，不隐式编译。维护者可显式选择WANG_GATE_PREPARE_PEER=1准备独立测试peer，无Go依赖下载。
 用户允许外部 Git 处理包获取及锁定源码校验；编译与运行不得依赖外部C工具链或档案。实际子进程仍空PATH。
+
+## stock0 编译器内置提供器实际收据
+
+根和 HTTPS 子包精确 `15b464a8048aa05eff9f8b9b8f13a38a099f7991`，HTTP 根和 HTTPS 子包 `9697fb051a748dc016437ac3d7295254a0d5a1cb`，v3 四行，锁哈希不变。Wang 1.0.10 编译器 SHA256 `f7ccb9242241c86021b59973947b904c161ef6453d13c1d9850f3309998db9c6`，公共核心8b3b3140；干净 HOME、仅 Git 源码托管 PATH、严格 12/447/66 模块/函数/结构、无外部 TLS archive/C 编译器/SDK。实际 Linux amd64 静态 ELF `074e1fa7e8f96ad3a5f6fca139826e5a4cdae138553b29e9d8a6907d1626effc`。**15/15 持有源 1MiB+1 CREATE，合成 NameNode/DataNode TLS 身份，错误信任/主机/范围/token、截断/覆盖/源变动拒绝且不重放**。物理 AArch64 Kiri 上缓存 amd64 guest、1 CPU/256MiB、network-none，合成临时目录及容器已清理。不推断物理 x64 性能、真实集群/云凭证、其他目标或 VM/WBC TLS。独立测试工具不是应用依赖，复现见英文 README。
