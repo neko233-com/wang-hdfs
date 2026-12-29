@@ -118,3 +118,11 @@ Separate explicit NameNode/DataNode CA/name/endpoint, verified TLS1.3 before
 HTTP; no Kerberos, delegation credentials, live Hadoop cluster, plaintext
 fallback or other native target claim. Actual native Kiri15/15; root
 pure VM/native5/5 and affected local11/11 each.
+
+Internal generic metadata transport is private: both `metadataFetch` and
+the retired `MetadataFetch` spelling are rejected from a separate importing
+package by strict check (no network execution). Exact affected checks: strict
+8 modules/289 functions/49 structs; metadata VM/native 5/5 each and four
+status/list wire scenarios each. Root API 32 declarations, 13 reviewed,
+19 structural-only, deterministic Check. Existing TLS proof remains scoped
+to its previously recorded source.

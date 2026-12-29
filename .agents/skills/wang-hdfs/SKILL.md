@@ -28,3 +28,6 @@ in README. Generate bilingual API via tools/GenerateApi.py --wang-root
 - Optional native verified TLS child https/README.md, same-source HDFS
   root+child and exact HTTP root+child. Shared pure PrepareMetadataTarget,
   PrepareRead and ValidateDataLocation perform no I/O or authentication.
+- Generic metadata HTTP transport is deliberately private; strict external
+  refusal: `WANG_GATE_COMPILER=wang python3 -B integration/CheckPrivateTransport.py`.
+  Do not expose an arbitrary raw endpoint or target via HDFS.

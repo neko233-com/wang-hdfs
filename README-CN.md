@@ -35,3 +35,8 @@ VM/Native各4/4，含超过2^53整型精确值及拒绝重复键、越界和目�
 可选[原生HTTPS子包](https/README-CN.md)独立验证NameNode/DataNode
 CA及名称，实际Kiri Linux x64静态15/15；根包保留原有有界明文诊断。
 没有真实Hadoop/Kerberos/委派令牌或其他原生平台验收。
+
+通用元数据 HTTP 传输仅内部可见，外部导入包对 `metadataFetch` 和
+旧名 `MetadataFetch` 均严格编译拒绝，不执行网络。受影响的元数据
+VM/Native 各5/5，四个状态及列表实际报文用例各4/4；根 API 32项，
+13项审阅契约，19项仅结构，确定性生成检查通过。历史TLS验收不扩大。

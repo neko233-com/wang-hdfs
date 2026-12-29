@@ -110,19 +110,19 @@ fn Mime(headers:Map<string,string>,expected:string)->bool{
     if(!headers.Has("content-type")){return false;}
     const value=headers.Get("content-type").Split(";");return value.Get(0).Trim().ToLower()==expected;
 }
-fn MetadataFetch(endpoint:string,target:string,timeoutMs:int32)->http.BoundedBinaryFetchResult{
+fn metadataFetch(endpoint:string,target:string,timeoutMs:int32)->http.BoundedBinaryFetchResult{
     return http.FetchBytesBounded("GET","http://"+endpoint+target,Map.New(),Bytes.New(0),endpoint,timeoutMs,MetadataLimit+65536);
 }
 pub fn GetFileStatusLocal(endpoint:string,path:string,user:string,timeoutMs:int32)->StatusResult{
     if(!Scope(endpoint,path,user,timeoutMs)){return StatusFailure("invalid_local_scope",0,false);}
-    const reply=MetadataFetch(endpoint,PrepareMetadataTarget(path,user,"GETFILESTATUS"),timeoutMs);
+    const reply=metadataFetch(endpoint,PrepareMetadataTarget(path,user,"GETFILESTATUS"),timeoutMs);
     if(!reply.TransportOk){return StatusFailure("transport_failed",reply.Response.Status,reply.UnknownOutcome);}
     if(reply.Response.Status!=200||!Mime(reply.Response.Headers,"application/json")){return StatusFailure("status_or_media_type",reply.Response.Status,false);}
     const decoded=DecodeFileStatus(reply.Response.Body);if(!decoded.Ok){return StatusFailure(decoded.Error,reply.Response.Status,false);}return decoded;
 }
 pub fn ListStatusLocal(endpoint:string,path:string,user:string,maxEntries:int32,timeoutMs:int32)->ListResult{
     if(!Scope(endpoint,path,user,timeoutMs)||maxEntries<1||maxEntries>256){return ListFailure("invalid_local_scope",0,false);}
-    const reply=MetadataFetch(endpoint,PrepareMetadataTarget(path,user,"LISTSTATUS"),timeoutMs);
+    const reply=metadataFetch(endpoint,PrepareMetadataTarget(path,user,"LISTSTATUS"),timeoutMs);
     if(!reply.TransportOk){return ListFailure("transport_failed",reply.Response.Status,reply.UnknownOutcome);}
     if(reply.Response.Status!=200||!Mime(reply.Response.Headers,"application/json")){return ListFailure("status_or_media_type",reply.Response.Status,false);}
     const decoded=DecodeListStatus(reply.Response.Body,maxEntries);if(!decoded.Ok){return ListFailure(decoded.Error,reply.Response.Status,false);}return decoded;
