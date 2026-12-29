@@ -15,3 +15,4 @@
 - [ ] Explicit authorized CREATE/APPEND and DataNode admission, no hidden overwrite/replay; partial-write recovery and verified checksum.
 - [ ] Final native Windows x64/Linux x64 acceptance.
 - [x] Internal generic metadata transport inaccessible to external importing packages; strict negative check and affected metadata-only gates.
+- [x] Exact public directory batch root/HTTPS cold four-row lock and child API source provenance unchanged.

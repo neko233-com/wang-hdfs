@@ -116,3 +116,13 @@ TLS archive SHA256 `9bda5bfc1e5182466f9e6c549024d1f9ea379581528a81cf1ae3f8aca7ab
 21MiB owned scratch cleaned; no real Hadoop, Kerberos or giant listing.
 Use `WANG_HDFS_NATIVE_PROFILE=batch ./scripts/RunNativeGate.sh <pin>` and
 explicit reviewed compiler+prebuilt archives, no duplicate build.
+
+Exact public batch source `4627db60c7915516ed4f5a56a22ac8466fe6237b`
+root+HTTPS and HTTP1043854 root+HTTPS cold installed four v3 rows,
+strict11 modules/324 functions/52 structs; actual VM exact Unicode suffix
+and invalid trust no-network preflight. Lock unchanged SHA256
+`4783af3bedf257feae6058be9eaeb1ccceffd1c522a153ce23f77763fa7b60a4`.
+Installed child API10 entries/4 reviewed matches direct deterministic EN/ZH
+Check; provenance SHA256
+`4dba31072c5306b2bc9b9bcde07a6543e85a814c772a882d81534314669c7379`.
+1.3MiB owned cold scratch removed; actual TLS10/10 separate source proof.
