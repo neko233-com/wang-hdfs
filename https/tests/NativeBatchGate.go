@@ -100,6 +100,9 @@ func main() {
 			ca = "dn.der"
 		}
 		child := exec.Command(os.Args[1], mode, endpoint, ca)
+		if os.Getenv("CWANG") == "0" {
+			child.Env = []string{"CWANG=0", "PATH="}
+		}
 		require(child.Start() == nil)
 		if mode == "scope" {
 			noConnection(nn, 350*time.Millisecond)

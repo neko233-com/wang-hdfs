@@ -101,6 +101,9 @@ func main() {
 			dh = "wrong.fixture:" + dp
 		}
 		child := exec.Command(os.Args[1], mode, ne, nh, de, dh, nca, dca)
+		if os.Getenv("CWANG") == "0" {
+			child.Env = []string{"CWANG=0", "PATH="}
+		}
 		require(child.Start() == nil)
 		if mode == "scope" {
 			noConnection(nn, 350*time.Millisecond)

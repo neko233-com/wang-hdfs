@@ -87,6 +87,9 @@ func main() {
 			dh = "wrong.fixture:" + dp
 		}
 		child := exec.Command(os.Args[1], mode, ne, de)
+		if os.Getenv("CWANG") == "0" {
+			child.Env = []string{"CWANG=0", "PATH="}
+		}
 		child.Stdout = os.Stdout
 		child.Stderr = os.Stderr
 		require(child.Start() == nil)
