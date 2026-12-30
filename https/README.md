@@ -177,3 +177,8 @@ from this HTTPS child; independent test tools only, no application dependency.
 
 Current source requires PascalCase aliases `Hdfs`, `HdfsHttps`, `WangHttp`, `WangHttps`. Historical lower-alias dependency examples and old HTTP pins above remain historical proof only; current exact HTTP source efa2511f6d8a63b89f3a1be14b043e4e487c2206. CWANG=0 Mac retirement compiler19f2689062bb: root strict ownership clean, 9/9 existing local synthetic VM tests, optional HTTPS local same-candidate graph 11/452/66 ownership clean. No actual cloud/service or new native/TLS peer acceptance.
 Existing external private owner/reflection/transport denial probes passed on canonical local graph; no network.
+
+## Exact canonical installed receipt
+
+Current immutable public source d49da6a85ff277a5a99287ebf27b4c5862675151, exact application v3 lock c964ae43ba5467399a44db7ad622a59145fe1c81143cd88c7efd6dde4742163d unchanged, strict retirement19f2689 CWANG=0 Git-only PATH with network denied after acquisition: ok: 12 module(s), 453 function(s), 66 struct(s); ownership: ok (single-owner model). No actual live service/new native claim.
+Locked direct package API regenerated: {"curated": 6, "entries": 13, "omittedGlobalDeclarations": 0, "structuralOnly": 7}.
