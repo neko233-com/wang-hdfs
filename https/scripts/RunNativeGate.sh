@@ -5,7 +5,7 @@ set -euo pipefail
 umask 077
 script_root="$(cd "$(dirname "$0")/.." && pwd)"
 pin="${1:-}"
-http_pin=10438542735efc1cada32c6839fe6da36e35032d
+http_pin=efa2511f6d8a63b89f3a1be14b043e4e487c2206
 [[ "$pin" =~ ^[0-9a-f]{40}$ ]] || { echo "usage: $0 <reviewed HDFS full commit>"; exit 2; }
 : "${WANG_GATE_COMPILER:?set reviewed compiler absolute path}"
 [[ "$WANG_GATE_COMPILER" == /* && -x "$WANG_GATE_COMPILER" ]] || { echo "need absolute executable reviewed compiler" >&2; exit 2; }
@@ -39,7 +39,7 @@ env -i PATH="$scratch/git-only" HOME="$scratch/home" GIT_CONFIG_NOSYSTEM=1 GIT_T
 shasum -a256 "$git_path"
 export WANG_HOME="$scratch/cache" GIT_TERMINAL_PROMPT=0
 profile="${WANG_HDFS_NATIVE_PROFILE:-standard}"
-case "$profile" in standard) fixture=NativeGate;; batch) fixture=NativeBatchGate;; create) fixture=NativeCreateGate; http_pin=9be501bf0fae9df267ceb480c91050b86bba401d;; stream) fixture=NativeStreamCreateGate; http_pin=9697fb051a748dc016437ac3d7295254a0d5a1cb;; *) echo "unsupported gate profile" >&2; exit 2;; esac
+case "$profile" in standard) fixture=NativeGate;; batch) fixture=NativeBatchGate;; create) fixture=NativeCreateGate; http_pin=efa2511f6d8a63b89f3a1be14b043e4e487c2206;; stream) fixture=NativeStreamCreateGate; http_pin=efa2511f6d8a63b89f3a1be14b043e4e487c2206;; *) echo "unsupported gate profile" >&2; exit 2;; esac
 cp "$script_root/tests/$fixture.wang" "$scratch/app/Main.wang"
 cat > "$scratch/app/wang.toml" <<'MANIFEST'
 [package]
@@ -47,25 +47,25 @@ name = "wang-hdfs-https-gate"
 version = "0.1.0"
 entry = "Main.wang"
 [dependencies]
-hdfs = { git = "https://github.com/neko233-com/wang-hdfs", branch = "main" }
-hdfs_https = { git_package = { origin = "https://github.com/neko233-com/wang-hdfs", branch = "main", subdir = "https" } }
-http = { git = "https://github.com/neko233-com/wang-http", branch = "main" }
-https = { git_package = { origin = "https://github.com/neko233-com/wang-http", branch = "main", subdir = "https" } }
+Hdfs = { git = "https://github.com/neko233-com/wang-hdfs", branch = "main" }
+HdfsHttps = { git_package = { origin = "https://github.com/neko233-com/wang-hdfs", branch = "main", subdir = "https" } }
+WangHttp = { git = "https://github.com/neko233-com/wang-http", branch = "main" }
+WangHttps = { git_package = { origin = "https://github.com/neko233-com/wang-http", branch = "main", subdir = "https" } }
 MANIFEST
 env -u WANG_TLS_STATIC_ARCHIVE -u WANG_TLS_UNWIND_ARCHIVE python3 -B - "$WANG_GATE_COMPILER" "$scratch/app" "$pin" "$http_pin" <<'PY'
 import os,signal,subprocess,sys,tomllib
 compiler,app,pin,http_pin=sys.argv[1:]
-p=subprocess.Popen([compiler,"get",app,"--install","hdfs_https","--commit",pin,"--install","https","--commit",http_pin,"--reachable"],start_new_session=True)
+p=subprocess.Popen([compiler,"get",app,"--install","HdfsHttps","--commit",pin,"--install","WangHttps","--commit",http_pin,"--reachable"],start_new_session=True)
 try: code=p.wait(timeout=60)
 except subprocess.TimeoutExpired:
  os.killpg(p.pid,signal.SIGKILL);p.wait();raise SystemExit(124)
 if code:raise SystemExit(code)
 with open(app+"/wang.lock","rb") as f: lock=tomllib.load(f)
-rows={r["name"]:r for r in lock["packages"]}
-assert lock["version"]==3 and set(rows)=={"hdfs","hdfs_https","http","https"}
-assert all(rows[k]["commit"]==pin for k in ("hdfs","hdfs_https"))
-assert all(rows[k]["commit"]==http_pin for k in ("http","https"))
-assert rows["hdfs_https"]["subdir"]=="https" and rows["https"]["subdir"]=="https"
+Rows={r["name"]:r for r in lock["packages"]}
+assert lock["version"]==3 and set(rows)=={"Hdfs","HdfsHttps","WangHttp","WangHttps"}
+assert all(rows[k]["commit"]==pin for k in ("Hdfs","HdfsHttps"))
+assert all(rows[k]["commit"]==http_pin for k in ("WangHttp","WangHttps"))
+assert rows["HdfsHttps"]["subdir"]=="https" and rows["WangHttps"]["subdir"]=="https"
 PY
 lock_hash="$(shasum -a256 "$scratch/app/wang.lock")"
 if [[ "$mode" == 0 ]]; then

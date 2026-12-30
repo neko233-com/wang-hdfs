@@ -5,6 +5,6 @@ entry = "src/Lib.wang"
 description = "Optional verified native TLS1.3 WebHDFS read and explicit bounded no-overwrite CREATE client"
 
 [dependencies]
-hdfs = { git = "https://github.com/neko233-com/wang-hdfs", branch = "main" }
-http = { git = "https://github.com/neko233-com/wang-http", branch = "main" }
-https = { git_package = { origin = "https://github.com/neko233-com/wang-http", branch = "main", subdir = "https" } }
+Hdfs = { git = "https://github.com/neko233-com/wang-hdfs", branch = "main" }
+WangHttp = { git = "https://github.com/neko233-com/wang-http", branch = "main" }
+WangHttps = { git_package = { origin = "https://github.com/neko233-com/wang-http", branch = "main", subdir = "https" } }

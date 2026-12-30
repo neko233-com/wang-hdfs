@@ -65,13 +65,13 @@ Named package dependency in a lock-owning project; select reviewed exact
 commits for both root and its declared HTTP dependency:
 
 ```toml
-hdfs = { git = "https://github.com/neko233-com/wang-hdfs", branch = "main" }
-http = { git = "https://github.com/neko233-com/wang-http", branch = "main" }
+Hdfs = { git = "https://github.com/neko233-com/wang-hdfs", branch = "main" }
+WangHttp = { git = "https://github.com/neko233-com/wang-http", branch = "main" }
 ```
 
 HTTP exact pin `10438542735efc1cada32c6839fe6da36e35032d`.
 Fresh package checkout if no installed cache:
-`wang get . --install http --commit 10438542735efc1cada32c6839fe6da36e35032d --reachable`.
+`wang get . --install WangHttp --commit 10438542735efc1cada32c6839fe6da36e35032d --reachable`.
 Do not implicitly advance a consumer or declaring lock.
 
 ```sh
@@ -151,9 +151,14 @@ UTF8 reserved suffix, wrong order/count/overflow/media/remote error/redirect/
 truncate); external direct/reflection scope seal denied. No giant listing
 or live Hadoop/cluster auth. Native HTTPS batch is separate.
 
-Optional `hdfs_https.ListStatusBatchVerified` actual native Linux x64 TLS1.3
+Optional `HdfsHttps.ListStatusBatchVerified` actual native Linux x64 TLS1.3
 synthetic10/10; see [verified receipt](https/README.md). Root batch remains
 local diagnostic only.
 
 - Explicit no-overwrite `CreateFileLocal(nameNode,dataNode,rpc,path,user,body,timeoutMs)`: loopback only, distinct NameNode/DataNode authorities, ASCII unreserved path, 0–896KiB binary body, permission600, existing parent only, no token/doAs. Empty NameNode PUT noredirect, strict seven-field JSON location validation, rebuilt DataNode PUT, optional one bodyless100 then exact empty201 and hdfs RPC/path Location. Invalid result after attempted DataNode dispatch is unknown; no replay/delete/append/overwrite. Actual independent synthetic VM/native19/19 each, pure1/1 each, strict8/314/54, HTTP pin9be501bf. No real Hadoop proof or large streaming. Source reference: [Apache WebHDFS CREATE](https://hadoop.apache.org/docs/current/hadoop-project-dist/hadoop-hdfs/WebHDFS.html#Create_and_Write_to_a_File).
 - 显式不覆盖 CREATE（仅回环），已有父目录、ASCII 非保留路径、0–896KiB；双节点独立授权，不转发原跳转或令牌，严格最终状态和位置。尝试 DataNode 发送后异常为不确定，不重试或删除。合成双通道各19/19，非真实集群验证。
+
+## Canonical migration receipt
+
+Current source requires PascalCase aliases `Hdfs`, `HdfsHttps`, `WangHttp`, `WangHttps`. Historical lower-alias dependency examples and old HTTP pins above remain historical proof only; current exact HTTP source efa2511f6d8a63b89f3a1be14b043e4e487c2206. CWANG=0 Mac retirement compiler19f2689062bb: root strict ownership clean, 9/9 existing local synthetic VM tests, optional HTTPS local same-candidate graph 11/452/66 ownership clean. No actual cloud/service or new native/TLS peer acceptance.
+Existing external private owner/reflection/transport denial probes passed on canonical local graph; no network.

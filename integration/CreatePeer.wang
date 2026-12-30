@@ -1,7 +1,7 @@
-import "../src/Lib.wang" as hdfs;
+import "../src/Lib.wang" as Hdfs;
 fn main(){
  const args=Os.Args();AssertEq(args.Len(),3);const mode=args[0];const name=args[1];const data=args[2];const body=Crypto.HexDecodeBytes("00ff807f");
- const reply=hdfs.CreateFileLocal(name,data,"nn:8020","/data/file","fixture",body,1200);
+ const reply=Hdfs.CreateFileLocal(name,data,"nn:8020","/data/file","fixture",body,1200);
  if(mode=="valid"||mode=="final_only"){Assert(reply.Ok&&!reply.UnknownOutcome&&reply.DataAttempted);AssertEq(reply.AcceptedBytes,4);}
  else if(mode=="wrong_final"||mode=="duplicate_final"||mode=="body_final"||mode=="exists"||mode=="truncated"){Assert(!reply.Ok&&reply.UnknownOutcome&&reply.DataAttempted);AssertEq(reply.AcceptedBytes,0);}
  else{Assert(!reply.Ok&&!reply.UnknownOutcome&&!reply.DataAttempted);AssertEq(reply.AcceptedBytes,0);}

@@ -3,10 +3,10 @@
 import os,pathlib,subprocess,tempfile
 ROOT=pathlib.Path(__file__).resolve().parent.parent
 compiler=os.environ.get("WANG_GATE_COMPILER","wang")
-start='import hdfs;\nfn main(){const cursor=hdfs.BeginListStatusBatch("nn.fixture:443","/path","fixture","",2);'
+start='import Hdfs;\nfn main(){const cursor=Hdfs.BeginListStatusBatch("nn.fixture:443","/path","fixture","",2);'
 with tempfile.TemporaryDirectory(prefix="wang-hdfs-batch-private-") as temp:
     root=pathlib.Path(temp);(root/"src").mkdir()
-    (root/"wang.toml").write_text('[package]\nname="batch-private"\nversion="0.1.0"\nentry="src/Main.wang"\n[dependencies]\nhdfs={path="'+str(ROOT)+'"}\n')
+    (root/"wang.toml").write_text('[package]\nname="batch-private"\nversion="0.1.0"\nentry="src/Main.wang"\n[dependencies]\nHdfs={path="'+str(ROOT)+'"}\n')
     for expression in ['AssertEq(cursor.seal,"");','Reflect.FieldSet(cursor,"seal","");','const other=Reflect.New("DirectoryBatchCursor");']:
         (root/"src/Main.wang").write_text(start+expression+'}\n')
         run=subprocess.run([compiler,"check",str(root)],capture_output=True,text=True,timeout=30)

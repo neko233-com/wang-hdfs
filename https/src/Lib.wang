@@ -1,109 +1,109 @@
-import hdfs;
-import http;
-import https;
-import uri;
-import fs;
-fn StatusFailure(code:string,status:int64,uncertain:bool)->hdfs.StatusResult{return new hdfs.StatusResult{Ok:false,Error:code,Status:status,UnknownOutcome:uncertain,File:new hdfs.FileStatus{PathSuffix:"",Kind:"",Length:-1,ModificationTime:-1,AccessTime:-1,BlockSize:-1,Replication:-1,Permission:"",Owner:"",Group:"",FileId:-1}};}
-fn ListFailure(code:string,status:int64,uncertain:bool)->hdfs.ListResult{return new hdfs.ListResult{Ok:false,Error:code,Status:status,UnknownOutcome:uncertain,Files:List.New()};}
-fn ReadFailure(code:string,status:int64,uncertain:bool)->hdfs.ReadResult{return new hdfs.ReadResult{Ok:false,Error:code,Status:status,UnknownOutcome:uncertain,Data:Bytes.New(0),Offset:-1,NextOffset:-1,Eof:false};}
+import Hdfs;
+import WangHttp;
+import WangHttps;
+import Uri;
+import FileSystem;
+fn StatusFailure(code:string,status:int64,uncertain:bool)->Hdfs.StatusResult{return new Hdfs.StatusResult{Ok:false,Error:code,Status:status,UnknownOutcome:uncertain,File:new Hdfs.FileStatus{PathSuffix:"",Kind:"",Length:-1,ModificationTime:-1,AccessTime:-1,BlockSize:-1,Replication:-1,Permission:"",Owner:"",Group:"",FileId:-1}};}
+fn ListFailure(code:string,status:int64,uncertain:bool)->Hdfs.ListResult{return new Hdfs.ListResult{Ok:false,Error:code,Status:status,UnknownOutcome:uncertain,Files:List.New()};}
+fn ReadFailure(code:string,status:int64,uncertain:bool)->Hdfs.ReadResult{return new Hdfs.ReadResult{Ok:false,Error:code,Status:status,UnknownOutcome:uncertain,Data:Bytes.New(0),Offset:-1,NextOffset:-1,Eof:false};}
 fn Mime(headers:Map<string,string>,expected:string)->bool{return headers.Has("content-type")&&headers.Get("content-type").Split(";").Get(0).Trim().ToLower()==expected;}
 fn ValidPolicy(host:string,endpoint:string,name:string,ca:bytes,target:string)->bool{
-    return target!=""&&ca.Len()>=1&&ca.Len()<=16384&&http.PrepareHttpsBytesRequest("GET","https://"+host+target,Map.New(),Bytes.New(0),endpoint,name).Ok;
+    return target!=""&&ca.Len()>=1&&ca.Len()<=16384&&WangHttp.PrepareHttpsBytesRequest("GET","https://"+host+target,Map.New(),Bytes.New(0),endpoint,name).Ok;
 }
 fn ValidRpc(value:string)->bool{
     const b=value.AsBytes();if(b.Len()<1||b.Len()>253){return false;}
     for i in 0..b.Len(){const c=b[i];if(!((c>=65&&c<=90)||(c>=97&&c<=122)||(c>=48&&c<=57)||c==95||c==45||c==46||c==58)){return false;}}return true;
 }
 // Verified TLS transport only, caller-selected simple name, no production authentication.
-pub fn GetFileStatusVerified(host:string,endpoint:string,name:string,ca:bytes,path:string,user:string,timeoutMs:int32)->hdfs.StatusResult{
-    const target=hdfs.PrepareMetadataTarget(path,user,"GETFILESTATUS");
+pub fn GetFileStatusVerified(host:string,endpoint:string,name:string,ca:bytes,path:string,user:string,timeoutMs:int32)->Hdfs.StatusResult{
+    const target=Hdfs.PrepareMetadataTarget(path,user,"GETFILESTATUS");
     if(timeoutMs<1||timeoutMs>60000||!ValidPolicy(host,endpoint,name,ca,target)){return StatusFailure("invalid_https_scope",0,false);}
-    const reply=https.FetchBytesBounded("GET","https://"+host+target,Map.New(),Bytes.New(0),endpoint,name,ca,timeoutMs,327680);
+    const reply=WangHttps.FetchBytesBounded("GET","https://"+host+target,Map.New(),Bytes.New(0),endpoint,name,ca,timeoutMs,327680);
     if(!reply.TransportOk){return StatusFailure("transport_or_trust_failed",reply.Response.Status,reply.UnknownOutcome);}
     if(reply.Response.Status!=200||!Mime(reply.Response.Headers,"application/json")){return StatusFailure("status_or_media_type",reply.Response.Status,false);}
-    const result=hdfs.DecodeFileStatus(reply.Response.Body);if(!result.Ok){return StatusFailure(result.Error,reply.Response.Status,false);}return result;
+    const result=Hdfs.DecodeFileStatus(reply.Response.Body);if(!result.Ok){return StatusFailure(result.Error,reply.Response.Status,false);}return result;
 }
-pub fn ListStatusVerified(host:string,endpoint:string,name:string,ca:bytes,path:string,user:string,maxEntries:int32,timeoutMs:int32)->hdfs.ListResult{
-    const target=hdfs.PrepareMetadataTarget(path,user,"LISTSTATUS");
+pub fn ListStatusVerified(host:string,endpoint:string,name:string,ca:bytes,path:string,user:string,maxEntries:int32,timeoutMs:int32)->Hdfs.ListResult{
+    const target=Hdfs.PrepareMetadataTarget(path,user,"LISTSTATUS");
     if(timeoutMs<1||timeoutMs>60000||maxEntries<1||maxEntries>256||!ValidPolicy(host,endpoint,name,ca,target)){return ListFailure("invalid_https_scope",0,false);}
-    const reply=https.FetchBytesBounded("GET","https://"+host+target,Map.New(),Bytes.New(0),endpoint,name,ca,timeoutMs,327680);
+    const reply=WangHttps.FetchBytesBounded("GET","https://"+host+target,Map.New(),Bytes.New(0),endpoint,name,ca,timeoutMs,327680);
     if(!reply.TransportOk){return ListFailure("transport_or_trust_failed",reply.Response.Status,reply.UnknownOutcome);}
     if(reply.Response.Status!=200||!Mime(reply.Response.Headers,"application/json")){return ListFailure("status_or_media_type",reply.Response.Status,false);}
-    const result=hdfs.DecodeListStatus(reply.Response.Body,maxEntries);if(!result.Ok){return ListFailure(result.Error,reply.Response.Status,false);}return result;
+    const result=Hdfs.DecodeListStatus(reply.Response.Body,maxEntries);if(!result.Ok){return ListFailure(result.Error,reply.Response.Status,false);}return result;
 }
 // Both independent node trust configurations admitted before NameNode request;
 // each actual connection authenticates its own CA/name before any HTTP data.
-pub fn ReadWindowVerified(nameHost:string,nameEndpoint:string,nameTrusted:string,nameCa:bytes,dataHost:string,dataEndpoint:string,dataTrusted:string,dataCa:bytes,nameNodeRpc:string,path:string,user:string,offset:int64,count:int32,expectedLength:int64,timeoutMs:int32)->hdfs.ReadResult{
-    const plan=hdfs.PrepareRead(path,user,offset,count,expectedLength);
+pub fn ReadWindowVerified(nameHost:string,nameEndpoint:string,nameTrusted:string,nameCa:bytes,dataHost:string,dataEndpoint:string,dataTrusted:string,dataCa:bytes,nameNodeRpc:string,path:string,user:string,offset:int64,count:int32,expectedLength:int64,timeoutMs:int32)->Hdfs.ReadResult{
+    const plan=Hdfs.PrepareRead(path,user,offset,count,expectedLength);
     if(!plan.Ok||timeoutMs<1||timeoutMs>60000||!ValidRpc(nameNodeRpc)){return ReadFailure("invalid_https_scope",0,false);}
     var nameTarget=plan.EncodedPath;var dataTarget=plan.EncodedPath;
-    if(plan.Count>0){nameTarget+=plan.Query+"&noredirect=true";dataTarget+=plan.Query+"&namenoderpcaddress="+uri.escape(nameNodeRpc);}
+    if(plan.Count>0){nameTarget+=plan.Query+"&noredirect=true";dataTarget+=plan.Query+"&namenoderpcaddress="+Uri.escape(nameNodeRpc);}
     if(!ValidPolicy(nameHost,nameEndpoint,nameTrusted,nameCa,nameTarget)||!ValidPolicy(dataHost,dataEndpoint,dataTrusted,dataCa,dataTarget)){return ReadFailure("invalid_https_scope",0,false);}
-    if(plan.Count==0){return new hdfs.ReadResult{Ok:true,Error:"",Status:0,UnknownOutcome:false,Data:Bytes.New(0),Offset:offset,NextOffset:offset,Eof:true};}
+    if(plan.Count==0){return new Hdfs.ReadResult{Ok:true,Error:"",Status:0,UnknownOutcome:false,Data:Bytes.New(0),Offset:offset,NextOffset:offset,Eof:true};}
     const deadline=Time.NowUs()+(timeoutMs as int64)*1000;
-    const meta=https.FetchBytesBounded("GET","https://"+nameHost+nameTarget,Map.New(),Bytes.New(0),nameEndpoint,nameTrusted,nameCa,timeoutMs,81920);
+    const meta=WangHttps.FetchBytesBounded("GET","https://"+nameHost+nameTarget,Map.New(),Bytes.New(0),nameEndpoint,nameTrusted,nameCa,timeoutMs,81920);
     if(!meta.TransportOk){return ReadFailure("namenode_transport_or_trust",meta.Response.Status,meta.UnknownOutcome);}
-    if(meta.Response.Status!=200||!Mime(meta.Response.Headers,"application/json")||!hdfs.ValidateDataLocation(meta.Response.Body,"https",dataHost,plan.EncodedPath,nameNodeRpc,user,offset,plan.Count)){return ReadFailure("location_rejected",meta.Response.Status,false);}
+    if(meta.Response.Status!=200||!Mime(meta.Response.Headers,"application/json")||!Hdfs.ValidateDataLocation(meta.Response.Body,"https",dataHost,plan.EncodedPath,nameNodeRpc,user,offset,plan.Count)){return ReadFailure("location_rejected",meta.Response.Status,false);}
     const remaining=(deadline-Time.NowUs())/1000;if(remaining<1){return ReadFailure("deadline",0,false);}
-    const data=https.FetchBytesBounded("GET","https://"+dataHost+dataTarget,Map.New(),Bytes.New(0),dataEndpoint,dataTrusted,dataCa,remaining as int32,plan.Count+65536);
+    const data=WangHttps.FetchBytesBounded("GET","https://"+dataHost+dataTarget,Map.New(),Bytes.New(0),dataEndpoint,dataTrusted,dataCa,remaining as int32,plan.Count+65536);
     if(!data.TransportOk){return ReadFailure("datanode_transport_or_trust",data.Response.Status,data.UnknownOutcome);}
     if(data.Response.Status!=200||!Mime(data.Response.Headers,"application/octet-stream")||data.Response.Body.Len()!=plan.Count){return ReadFailure("window_mismatch",data.Response.Status,false);}
-    return new hdfs.ReadResult{Ok:true,Error:"",Status:200,UnknownOutcome:false,Data:data.Response.Body,Offset:offset,NextOffset:plan.NextOffset,Eof:plan.Eof};
+    return new Hdfs.ReadResult{Ok:true,Error:"",Status:200,UnknownOutcome:false,Data:data.Response.Body,Offset:offset,NextOffset:plan.NextOffset,Eof:plan.Eof};
 }
 
-fn batchFailure(code:string,status:int64,uncertain:bool)->hdfs.DirectoryBatchResult{return new hdfs.DirectoryBatchResult{Ok:false,Error:code,Status:status,UnknownOutcome:uncertain,Files:List.New(),RemainingEntries:-1,Next:hdfs.BeginListStatusBatch("","","","",0)};}
+fn batchFailure(code:string,status:int64,uncertain:bool)->Hdfs.DirectoryBatchResult{return new Hdfs.DirectoryBatchResult{Ok:false,Error:code,Status:status,UnknownOutcome:uncertain,Files:List.New(),RemainingEntries:-1,Next:Hdfs.BeginListStatusBatch("","","","",0)};}
 // One explicit independently authenticated NameNode batch; no DataNode hop
 // or redirect. Cursor successor only created by shared strict parser.
-pub fn ListStatusBatchVerified(endpoint:string,name:string,ca:bytes,cursor:hdfs.DirectoryBatchCursor,timeoutMs:int32)->hdfs.DirectoryBatchResult{
-    const target=hdfs.PrepareListStatusBatchTarget(cursor);if(timeoutMs<1||timeoutMs>60000||!ValidPolicy(cursor.Authority,endpoint,name,ca,target)){return batchFailure("invalid_https_scope",0,false);}
-    const reply=https.FetchBytesBounded("GET","https://"+cursor.Authority+target,Map.New(),Bytes.New(0),endpoint,name,ca,timeoutMs,327680);
+pub fn ListStatusBatchVerified(endpoint:string,name:string,ca:bytes,cursor:Hdfs.DirectoryBatchCursor,timeoutMs:int32)->Hdfs.DirectoryBatchResult{
+    const target=Hdfs.PrepareListStatusBatchTarget(cursor);if(timeoutMs<1||timeoutMs>60000||!ValidPolicy(cursor.Authority,endpoint,name,ca,target)){return batchFailure("invalid_https_scope",0,false);}
+    const reply=WangHttps.FetchBytesBounded("GET","https://"+cursor.Authority+target,Map.New(),Bytes.New(0),endpoint,name,ca,timeoutMs,327680);
     if(!reply.TransportOk){return batchFailure("transport_or_trust_failed",reply.Response.Status,reply.UnknownOutcome);}
     if(reply.Response.Status!=200||!Mime(reply.Response.Headers,"application/json")){return batchFailure("status_or_media_type",reply.Response.Status,false);}
-    const result=hdfs.DecodeListStatusBatch(reply.Response.Body,cursor);if(!result.Ok){return batchFailure(result.Error,reply.Response.Status,false);}return result;
+    const result=Hdfs.DecodeListStatusBatch(reply.Response.Body,cursor);if(!result.Ok){return batchFailure(result.Error,reply.Response.Status,false);}return result;
 }
 
-fn createFailure(code:string,status:int64,uncertain:bool,attempted:bool)->hdfs.CreateResult{return new hdfs.CreateResult{Ok:false,Error:code,Status:status,UnknownOutcome:uncertain,DataAttempted:attempted,AcceptedBytes:0};}
+fn createFailure(code:string,status:int64,uncertain:bool,attempted:bool)->Hdfs.CreateResult{return new Hdfs.CreateResult{Ok:false,Error:code,Status:status,UnknownOutcome:uncertain,DataAttempted:attempted,AcceptedBytes:0};}
 // Explicit independently authenticated TLS1.3 CREATE; simple identity only.
 // No credentials, overwrite, parent creation, redirect following or replay.
-pub fn CreateFileVerified(nameHost:string,nameEndpoint:string,nameTrusted:string,nameCa:bytes,dataHost:string,dataEndpoint:string,dataTrusted:string,dataCa:bytes,rpc:string,path:string,user:string,body:bytes,timeoutMs:int32)->hdfs.CreateResult{
-    const plan=hdfs.PrepareCreate(path,user,rpc,body.Len());
+pub fn CreateFileVerified(nameHost:string,nameEndpoint:string,nameTrusted:string,nameCa:bytes,dataHost:string,dataEndpoint:string,dataTrusted:string,dataCa:bytes,rpc:string,path:string,user:string,body:bytes,timeoutMs:int32)->Hdfs.CreateResult{
+    const plan=Hdfs.PrepareCreate(path,user,rpc,body.Len());
     if(!plan.Ok||nameHost==dataHost||nameEndpoint==dataEndpoint||timeoutMs<1||timeoutMs>60000||nameCa.Len()<1||nameCa.Len()>16384||dataCa.Len()<1||dataCa.Len()>16384){return createFailure("invalid_https_scope",0,false,false);}
     const headers:Map<string,string> = Map.New();headers.Set("Content-Type","application/octet-stream");
-    if(!http.PrepareHttpsBytesRequest("PUT","https://"+nameHost+plan.NameTarget,Map.New(),Bytes.New(0),nameEndpoint,nameTrusted).Ok||!http.PrepareHttpsBytesRequest("PUT","https://"+dataHost+plan.DataTarget,headers,body,dataEndpoint,dataTrusted).Ok){return createFailure("invalid_https_scope",0,false,false);}
+    if(!WangHttp.PrepareHttpsBytesRequest("PUT","https://"+nameHost+plan.NameTarget,Map.New(),Bytes.New(0),nameEndpoint,nameTrusted).Ok||!WangHttp.PrepareHttpsBytesRequest("PUT","https://"+dataHost+plan.DataTarget,headers,body,dataEndpoint,dataTrusted).Ok){return createFailure("invalid_https_scope",0,false,false);}
     const deadline=Time.NowUs()+(timeoutMs as int64)*1000;
-    const meta=https.FetchBytesBounded("PUT","https://"+nameHost+plan.NameTarget,Map.New(),Bytes.New(0),nameEndpoint,nameTrusted,nameCa,timeoutMs,81920);
+    const meta=WangHttps.FetchBytesBounded("PUT","https://"+nameHost+plan.NameTarget,Map.New(),Bytes.New(0),nameEndpoint,nameTrusted,nameCa,timeoutMs,81920);
     if(!meta.TransportOk){return createFailure("namenode_transport_or_trust",meta.Response.Status,meta.UnknownOutcome,false);}
-    if(meta.Response.Status!=200||!Mime(meta.Response.Headers,"application/json")||!hdfs.ValidateCreateLocation(meta.Response.Body,"https",dataHost,path,user,rpc,body.Len())){return createFailure("location_rejected",meta.Response.Status,false,false);}
+    if(meta.Response.Status!=200||!Mime(meta.Response.Headers,"application/json")||!Hdfs.ValidateCreateLocation(meta.Response.Body,"https",dataHost,path,user,rpc,body.Len())){return createFailure("location_rejected",meta.Response.Status,false,false);}
     const remaining=(deadline-Time.NowUs())/1000;if(remaining<1){return createFailure("deadline",0,false,false);}
-    const reply=https.FetchPutBytesWithContinue("https://"+dataHost+plan.DataTarget,headers,body,dataEndpoint,dataTrusted,dataCa,remaining as int32,65536);
+    const reply=WangHttps.FetchPutBytesWithContinue("https://"+dataHost+plan.DataTarget,headers,body,dataEndpoint,dataTrusted,dataCa,remaining as int32,65536);
     if(!reply.TransportOk){return createFailure("datanode_transport_or_trust",reply.Response.Status,reply.UnknownOutcome,reply.UnknownOutcome);}
-    if(!hdfs.ValidateCreateReceipt(reply.Response.Headers,reply.Response.Status,reply.Response.Body.Len(),path,user,rpc,body.Len())){return createFailure("create_receipt_rejected",reply.Response.Status,true,true);}
-    return new hdfs.CreateResult{Ok:true,Error:"",Status:201,UnknownOutcome:false,DataAttempted:true,AcceptedBytes:body.Len()};
+    if(!Hdfs.ValidateCreateReceipt(reply.Response.Headers,reply.Response.Status,reply.Response.Body.Len(),path,user,rpc,body.Len())){return createFailure("create_receipt_rejected",reply.Response.Status,true,true);}
+    return new Hdfs.CreateResult{Ok:true,Error:"",Status:201,UnknownOutcome:false,DataAttempted:true,AcceptedBytes:body.Len()};
 }
 
 // Held-source bounded stream receipt. SourceClosed reports local descriptor
 // custody independently of the remote outcome; accepted bytes only on 201.
 pub class CreateStreamResult { Ok:bool; Error:string; Status:int64; UnknownOutcome:bool; DataAttempted:bool; AcceptedBytes:int64; SourceClosed:bool; }
 fn streamFailure(code:string,status:int64,uncertain:bool,attempted:bool)->CreateStreamResult{return new CreateStreamResult{Ok:false,Error:code,Status:status,UnknownOutcome:uncertain,DataAttempted:attempted,AcceptedBytes:0,SourceClosed:true};}
-fn exactSourceSize(handle:int64,length:int64)->bool{const size=fs.byte_reader_size(handle);return Result.IsOk(size)&&Result.UnwrapOr(size,-1 as int64)==length;}
+fn exactSourceSize(handle:int64,length:int64)->bool{const size=FileSystem.byte_reader_size(handle);return Result.IsOk(size)&&Result.UnwrapOr(size,-1 as int64)==length;}
 fn createHeld(nameHost:string,nameEndpoint:string,nameTrusted:string,nameCa:bytes,dataHost:string,dataEndpoint:string,dataTrusted:string,dataCa:bytes,rpc:string,path:string,user:string,handle:int64,length:int64,timeoutMs:int32)->CreateStreamResult{
-    const plan=hdfs.PrepareCreate(path,user,rpc,0);
+    const plan=Hdfs.PrepareCreate(path,user,rpc,0);
     const headers:Map<string,string> = Map.New();headers.Set("Content-Type","application/octet-stream");
     if(!plan.Ok||nameHost==dataHost||nameEndpoint==dataEndpoint||timeoutMs<1||timeoutMs>60000||nameCa.Len()<1||nameCa.Len()>16384||dataCa.Len()<1||dataCa.Len()>16384||length<1||length>6442450944||!exactSourceSize(handle,length)){return streamFailure("invalid_stream_scope",0,false,false);}
-    if(!http.PrepareHttpsBytesRequest("PUT","https://"+nameHost+plan.NameTarget,Map.New(),Bytes.New(0),nameEndpoint,nameTrusted).Ok||!http.PrepareHttpsFixedLengthPut("https://"+dataHost+plan.DataTarget,headers,length,dataEndpoint,dataTrusted).Ok){return streamFailure("invalid_https_scope",0,false,false);}
+    if(!WangHttp.PrepareHttpsBytesRequest("PUT","https://"+nameHost+plan.NameTarget,Map.New(),Bytes.New(0),nameEndpoint,nameTrusted).Ok||!WangHttp.PrepareHttpsFixedLengthPut("https://"+dataHost+plan.DataTarget,headers,length,dataEndpoint,dataTrusted).Ok){return streamFailure("invalid_https_scope",0,false,false);}
     const deadline=Time.NowUs()+(timeoutMs as int64)*1000;
-    const meta=https.FetchBytesBounded("PUT","https://"+nameHost+plan.NameTarget,Map.New(),Bytes.New(0),nameEndpoint,nameTrusted,nameCa,timeoutMs,81920);
+    const meta=WangHttps.FetchBytesBounded("PUT","https://"+nameHost+plan.NameTarget,Map.New(),Bytes.New(0),nameEndpoint,nameTrusted,nameCa,timeoutMs,81920);
     if(!meta.TransportOk){return streamFailure("namenode_transport_or_trust",meta.Response.Status,meta.UnknownOutcome,false);}
-    if(meta.Response.Status!=200||!Mime(meta.Response.Headers,"application/json")||!hdfs.ValidateCreateLocation(meta.Response.Body,"https",dataHost,path,user,rpc,0)){return streamFailure("location_rejected",meta.Response.Status,false,false);}
+    if(meta.Response.Status!=200||!Mime(meta.Response.Headers,"application/json")||!Hdfs.ValidateCreateLocation(meta.Response.Body,"https",dataHost,path,user,rpc,0)){return streamFailure("location_rejected",meta.Response.Status,false,false);}
     if(!exactSourceSize(handle,length)){return streamFailure("source_size_changed",0,false,false);}
     const remaining=(deadline-Time.NowUs())/1000;if(remaining<1){return streamFailure("deadline",0,false,false);}
-    const stream=https.OpenFixedLengthPutWithContinue("https://"+dataHost+plan.DataTarget,headers,length,dataEndpoint,dataTrusted,dataCa,remaining as int32,65536);
+    const stream=WangHttps.OpenFixedLengthPutWithContinue("https://"+dataHost+plan.DataTarget,headers,length,dataEndpoint,dataTrusted,dataCa,remaining as int32,65536);
     if(!stream.Ready()){return streamFailure("datanode_transport_or_trust",0,stream.UnknownOutcome(),stream.UnknownOutcome());}
     var offset:int64=0;
     while(offset<length){
         var count:int64=65536;if(length-offset<count){count=length-offset;}
         if(!exactSourceSize(handle,length)){stream.Abort();return streamFailure("source_size_changed",0,true,true);}
-        const read=fs.read_byte_reader_range(handle,offset,count);
+        const read=FileSystem.read_byte_reader_range(handle,offset,count);
         if(!Result.IsOk(read)){stream.Abort();return streamFailure("source_read_failed",0,true,true);}
         const payload=Result.UnwrapOr(read,Bytes.New(0));if(payload.Len()!=(count as int32)){stream.Abort();return streamFailure("source_short_read",0,true,true);}
         if(!stream.WriteWindow(payload)){stream.Abort();return streamFailure("stream_write_failed",0,true,true);}
@@ -112,7 +112,7 @@ fn createHeld(nameHost:string,nameEndpoint:string,nameTrusted:string,nameCa:byte
     if(!exactSourceSize(handle,length)||offset!=length){stream.Abort();return streamFailure("source_size_changed",0,true,true);}
     const reply=stream.Finish();
     if(!reply.TransportOk){return streamFailure("datanode_transport",reply.Response.Status,true,true);}
-    if(!hdfs.ValidateCreateReceipt(reply.Response.Headers,reply.Response.Status,reply.Response.Body.Len(),path,user,rpc,0)){return streamFailure("create_receipt_rejected",reply.Response.Status,true,true);}
+    if(!Hdfs.ValidateCreateReceipt(reply.Response.Headers,reply.Response.Status,reply.Response.Body.Len(),path,user,rpc,0)){return streamFailure("create_receipt_rejected",reply.Response.Status,true,true);}
     return new CreateStreamResult{Ok:true,Error:"",Status:201,UnknownOutcome:false,DataAttempted:true,AcceptedBytes:length,SourceClosed:true};
 }
 // Admit one regular held source through Fs, known exact positive length,
@@ -121,8 +121,8 @@ fn createHeld(nameHost:string,nameEndpoint:string,nameTrusted:string,nameCa:byte
 // in-place same-size rewrites or promise a snapshot.
 pub fn CreateFileFromHeldSourceVerified(nameHost:string,nameEndpoint:string,nameTrusted:string,nameCa:bytes,dataHost:string,dataEndpoint:string,dataTrusted:string,dataCa:bytes,rpc:string,path:string,user:string,sourcePath:string,length:int64,timeoutMs:int32)->CreateStreamResult{
     if(length<1||length>6442450944){return streamFailure("invalid_source_length",0,false,false);}
-    const opened=fs.open_byte_reader(sourcePath);if(!Result.IsOk(opened)){return streamFailure("source_open_failed",0,false,false);}
+    const opened=FileSystem.open_byte_reader(sourcePath);if(!Result.IsOk(opened)){return streamFailure("source_open_failed",0,false,false);}
     const handle=Result.UnwrapOr(opened,0 as int64);
     const result=createHeld(nameHost,nameEndpoint,nameTrusted,nameCa,dataHost,dataEndpoint,dataTrusted,dataCa,rpc,path,user,handle,length,timeoutMs);
-    const closed=fs.close_byte_reader(handle);result.SourceClosed=Result.IsOk(closed)&&Result.UnwrapOr(closed,false);return result;
+    const closed=FileSystem.close_byte_reader(handle);result.SourceClosed=Result.IsOk(closed)&&Result.UnwrapOr(closed,false);return result;
 }

@@ -1,18 +1,18 @@
-import hdfs_https;
-import fs;
+import HdfsHttps;
+import FileSystem;
 fn main(){
     const args=Os.Args();AssertEq(args.Len(),7);
     const mode=args[0];const nEndpoint=args[1];const nHost=args[2];const dEndpoint=args[3];const dHost=args[4];
-    const nCa=Crypto.HexDecodeBytes(fs.read_bytes(args[5]));const dCa=Crypto.HexDecodeBytes(fs.read_bytes(args[6]));
+    const nCa=Crypto.HexDecodeBytes(FileSystem.read_bytes(args[5]));const dCa=Crypto.HexDecodeBytes(FileSystem.read_bytes(args[6]));
     var dataName="dn.fixture";if(mode=="wrong_data_name"){dataName="wrong.fixture";}if(mode=="scope"){dataName="different.fixture";}
     if(mode=="status"||mode=="status_wrong_ca"){
-        const result=hdfs_https.GetFileStatusVerified(nHost,nEndpoint,"nn.fixture",nCa,"/仓库/large","fixture",1000);
+        const result=HdfsHttps.GetFileStatusVerified(nHost,nEndpoint,"nn.fixture",nCa,"/仓库/large","fixture",1000);
         if(mode=="status"){Assert(result.Ok);AssertEq(result.File.Length,9007199254740993);}
         else{Assert(!result.Ok&&!result.UnknownOutcome);}
         return;
     }
-    if(mode=="list"){const r=hdfs_https.ListStatusVerified(nHost,nEndpoint,"nn.fixture",nCa,"/仓库","fixture",3,1000);Assert(r.Ok);AssertEq(r.Files.Len(),2);return;}
-    const r=hdfs_https.ReadWindowVerified(nHost,nEndpoint,"nn.fixture",nCa,dHost,dEndpoint,dataName,dCa,"nn-fixture:8020","/仓库/large","fixture",1099511627772,8,1099511627776,1300);
+    if(mode=="list"){const r=HdfsHttps.ListStatusVerified(nHost,nEndpoint,"nn.fixture",nCa,"/仓库","fixture",3,1000);Assert(r.Ok);AssertEq(r.Files.Len(),2);return;}
+    const r=HdfsHttps.ReadWindowVerified(nHost,nEndpoint,"nn.fixture",nCa,dHost,dEndpoint,dataName,dCa,"nn-fixture:8020","/仓库/large","fixture",1099511627772,8,1099511627776,1300);
     if(mode=="range"){Assert(r.Ok&&r.Eof);AssertEq(r.NextOffset,1099511627776);AssertEq(Crypto.HexEncode(r.Data),"00ff807f");}
     else{Assert(!r.Ok&&r.Data.Len()==0);if(mode=="truncate"){Assert(r.UnknownOutcome);}else{Assert(!r.UnknownOutcome);}}
 }

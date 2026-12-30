@@ -1,6 +1,6 @@
-import hdfs;
-import hdfs_https;
-import fs;
-fn main(){const args=Os.Args();AssertEq(args.Len(),3);const mode=args[0];const endpoint=args[1];const ca=Crypto.HexDecodeBytes(fs.read_bytes(args[2]));var name="nn.fixture";if(mode=="wrong_name"){name="wrong.fixture";}const host=name+":"+endpoint.Split(":")[1];var trusted=name;if(mode=="scope"){trusted="different.fixture";}
- const cursor=hdfs.BeginListStatusBatch(host,"/仓库","fixture","",2);Assert(cursor.Ok);const first=hdfs_https.ListStatusBatchVerified(endpoint,trusted,ca,cursor,1000);
- if(mode=="complete"){Assert(first.Ok&&first.Files.Len()==2&&first.RemainingEntries==1);AssertEq(first.Next.StartAfter,"空+%&");AssertEq(first.Files.Get(1).Length,9007199254740993);const second=hdfs_https.ListStatusBatchVerified(endpoint,"nn.fixture",ca,first.Next,1000);Assert(second.Ok&&second.Next.Complete&&second.Files.Len()==1);AssertEq(second.Next.SeenEntries,3);AssertEq(second.Files.Get(0).PathSuffix,"龙");const refused=hdfs_https.ListStatusBatchVerified(endpoint,"nn.fixture",ca,second.Next,1000);Assert(!refused.Ok&&!refused.UnknownOutcome&&refused.Status==0);}else{Assert(!first.Ok&&first.Files.Len()==0&&!first.Next.Ok);if(mode=="truncate"){Assert(first.UnknownOutcome);}else{Assert(!first.UnknownOutcome);}}}
+import Hdfs;
+import HdfsHttps;
+import FileSystem;
+fn main(){const args=Os.Args();AssertEq(args.Len(),3);const mode=args[0];const endpoint=args[1];const ca=Crypto.HexDecodeBytes(FileSystem.read_bytes(args[2]));var name="nn.fixture";if(mode=="wrong_name"){name="wrong.fixture";}const host=name+":"+endpoint.Split(":")[1];var trusted=name;if(mode=="scope"){trusted="different.fixture";}
+ const cursor=Hdfs.BeginListStatusBatch(host,"/仓库","fixture","",2);Assert(cursor.Ok);const first=HdfsHttps.ListStatusBatchVerified(endpoint,trusted,ca,cursor,1000);
+ if(mode=="complete"){Assert(first.Ok&&first.Files.Len()==2&&first.RemainingEntries==1);AssertEq(first.Next.StartAfter,"空+%&");AssertEq(first.Files.Get(1).Length,9007199254740993);const second=HdfsHttps.ListStatusBatchVerified(endpoint,"nn.fixture",ca,first.Next,1000);Assert(second.Ok&&second.Next.Complete&&second.Files.Len()==1);AssertEq(second.Next.SeenEntries,3);AssertEq(second.Files.Get(0).PathSuffix,"龙");const refused=HdfsHttps.ListStatusBatchVerified(endpoint,"nn.fixture",ca,second.Next,1000);Assert(!refused.Ok&&!refused.UnknownOutcome&&refused.Status==0);}else{Assert(!first.Ok&&first.Files.Len()==0&&!first.Next.Ok);if(mode=="truncate"){Assert(first.UnknownOutcome);}else{Assert(!first.UnknownOutcome);}}}

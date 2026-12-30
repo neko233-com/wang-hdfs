@@ -1,7 +1,7 @@
-import http;
-import uri;
-import jsonwire;
-import utf8;
+import WangHttp;
+import Uri;
+import JsonWire;
+import Utf8;
 
 pub class FileStatus {
     PathSuffix:string; Kind:string; Length:int64; ModificationTime:int64; AccessTime:int64; BlockSize:int64;
@@ -21,7 +21,7 @@ fn StatusFailure(code:string,status:int64,uncertain:bool)->StatusResult{return n
 fn ListFailure(code:string,status:int64,uncertain:bool)->ListResult{return new ListResult{Ok:false,Error:code,Status:status,UnknownOutcome:uncertain,Files:List.New()};}
 fn ReadFailure(code:string,status:int64,uncertain:bool)->ReadResult{return new ReadResult{Ok:false,Error:code,Status:status,UnknownOutcome:uncertain,Data:Bytes.New(0),Offset:-1,NextOffset:-1,Eof:false};}
 fn Decimal(value:string)->int64{
-    const b=value.AsBytes();const n=jsonwire.read_i64_window(b,0,b.Len());if(!n.ok||n.value<0||value!=ToString(n.value)){return -1;}return n.value;
+    const b=value.AsBytes();const n=JsonWire.read_i64_window(b,0,b.Len());if(!n.ok||n.value<0||value!=ToString(n.value)){return -1;}return n.value;
 }
 fn LocalEndpoint(endpoint:string)->bool{
     if(!endpoint.StartsWith("127.0.0.1:")||endpoint.Len()>15){return false;}
@@ -33,7 +33,7 @@ fn SafeIdentity(value:string,limit:int32,rpc:bool)->bool{
     return true;
 }
 fn SafeText(value:string,limit:int32,allowEmpty:bool)->bool{
-    const data=value.AsBytes();if((!allowEmpty&&data.Len()==0)||data.Len()>limit||!utf8.valid(data)){return false;}
+    const data=value.AsBytes();if((!allowEmpty&&data.Len()==0)||data.Len()>limit||!Utf8.valid(data)){return false;}
     for i in 0..data.Len(){if(data[i]<32||data[i]==127){return false;}}return true;
 }
 // Build an exact slash-preserving path, rejecting ambiguous dot/empty segments.
@@ -41,14 +41,14 @@ fn EncodedPath(path:string)->string{
     if(path=="/"){return "/webhdfs/v1/";}
     if(!path.StartsWith("/")||!SafeText(path,1024,false)||path.EndsWith("/")){return "";}
     const segments=path.Substr(1,path.Len()-1).Split("/");var result="/webhdfs/v1";
-    for i in 0..segments.Len(){const segment=segments.Get(i);if(segment==""||segment=="."||segment==".."||segment.Contains("\\")){return "";}result+="/"+uri.escape(segment);}
+    for i in 0..segments.Len(){const segment=segments.Get(i);if(segment==""||segment=="."||segment==".."||segment.Contains("\\")){return "";}result+="/"+Uri.escape(segment);}
     if(result.Len()>3072){return "";}return result;
 }
 // Reusable pure path and operation admission for explicitly trusted transport.
 pub fn PrepareMetadataTarget(path:string,user:string,op:string)->string{
     const encoded=EncodedPath(path);
     if(encoded==""||!SafeIdentity(user,64,false)||!(op=="GETFILESTATUS"||op=="LISTSTATUS")){return "";}
-    return encoded+"?op="+op+"&user.name="+uri.escape(user);
+    return encoded+"?op="+op+"&user.name="+Uri.escape(user);
 }
 fn Scope(endpoint:string,path:string,user:string,timeoutMs:int32)->bool{
     return LocalEndpoint(endpoint)&&EncodedPath(path)!=""&&SafeIdentity(user,64,false)&&timeoutMs>=1&&timeoutMs<=60000;
@@ -56,11 +56,11 @@ fn Scope(endpoint:string,path:string,user:string,timeoutMs:int32)->bool{
 fn ParseDocument(data:bytes,max:int32)->Document{
     const invalid=new Document{Ok:false,Value:Json.Null()};
     if(data.Len()<1||data.Len()>max){return invalid;}
-    const scan=jsonwire.scan_unique_keys_window(data,0,data.Len(),max,16,32768,128);
+    const scan=JsonWire.scan_unique_keys_window(data,0,data.Len(),max,16,32768,128);
     if(!scan.ok){return invalid;}
     // This metadata subset uses integer numbers only. Prove every lexeme in
     // int64 before DOM conversion, avoiding overflow/coercion or parse traps.
-    for i in 0..scan.tokens.Len(){const t=scan.tokens.Get(i);if(t.kind=="number"&&!jsonwire.read_i64_window(scan.data,t.start,t.end-t.start).ok){return invalid;}}
+    for i in 0..scan.tokens.Len(){const t=scan.tokens.Get(i);if(t.kind=="number"&&!JsonWire.read_i64_window(scan.data,t.start,t.end-t.start).ok){return invalid;}}
     const v=Json.Parse(data.AsString());if(Json.Type(v)!="object"||Json.Has(v,"RemoteException")){return invalid;}
     return new Document{Ok:true,Value:v};
 }
@@ -110,8 +110,8 @@ fn Mime(headers:Map<string,string>,expected:string)->bool{
     if(!headers.Has("content-type")){return false;}
     const value=headers.Get("content-type").Split(";");return value.Get(0).Trim().ToLower()==expected;
 }
-fn metadataFetch(endpoint:string,target:string,timeoutMs:int32)->http.BoundedBinaryFetchResult{
-    return http.FetchBytesBounded("GET","http://"+endpoint+target,Map.New(),Bytes.New(0),endpoint,timeoutMs,MetadataLimit+65536);
+fn metadataFetch(endpoint:string,target:string,timeoutMs:int32)->WangHttp.BoundedBinaryFetchResult{
+    return WangHttp.FetchBytesBounded("GET","http://"+endpoint+target,Map.New(),Bytes.New(0),endpoint,timeoutMs,MetadataLimit+65536);
 }
 pub fn GetFileStatusLocal(endpoint:string,path:string,user:string,timeoutMs:int32)->StatusResult{
     if(!Scope(endpoint,path,user,timeoutMs)){return StatusFailure("invalid_local_scope",0,false);}
@@ -134,11 +134,11 @@ pub fn ValidateDataLocation(data:bytes,scheme:string,authority:string,encoded:st
     const doc=ParseDocument(data,16384);
     if(!doc.Ok||Json.Len(doc.Value)!=1||!TextField(doc.Value,"Location",4096,false)){return false;}
     const location=Json.AsString(Json.Get(doc.Value,"Location"));
-    const address=uri.parse(location);
+    const address=Uri.parse(location);
     var actual=address.host;if(address.port!=""){actual+=":"+address.port;}
     if(!address.ok||address.scheme!=scheme||address.has_fragment||!address.has_query||actual!=authority||address.path!=encoded||!location.StartsWith(scheme+"://"+authority+"/")){return false;}
     if(address.query.StartsWith("&")||address.query.EndsWith("&")||address.query.Contains("&&")){return false;}
-    const fields=uri.form(address.query,5);if(!fields.ok||fields.pairs.Len()!=5){return false;}
+    const fields=Uri.form(address.query,5);if(!fields.ok||fields.pairs.Len()!=5){return false;}
     const known:Map<string,string> = Map.New();
     for i in 0..fields.pairs.Len(){const pair=fields.pairs.Get(i);if(!pair.has_equals||known.Has(pair.key)){return false;}known.Set(pair.key,pair.value);}
     return known.Has("op")&&known.Get("op")=="OPEN"&&known.Has("offset")&&known.Get("offset")==ToString(offset)&&known.Has("length")&&known.Get("length")==ToString(count)&&known.Has("user.name")&&known.Get("user.name")==user&&known.Has("namenoderpcaddress")&&known.Get("namenoderpcaddress")==rpc;
@@ -150,7 +150,7 @@ pub fn PrepareRead(path:string,user:string,offset:int64,count:int32,expectedLeng
     if(encoded==""||!SafeIdentity(user,64,false)||offset<0||count<1||count>WindowLimit||expectedLength<0||offset>expectedLength){return PlanFailure("invalid_read_scope");}
     if(offset==expectedLength){return new ReadPlan{Ok:true,Error:"",EncodedPath:encoded,Query:"",Offset:offset,Count:0,NextOffset:offset,Eof:true};}
     var actual=count;if(expectedLength-offset<count as int64){actual=(expectedLength-offset) as int32;}
-    const query="?op=OPEN&offset="+ToString(offset)+"&length="+ToString(actual)+"&user.name="+uri.escape(user);
+    const query="?op=OPEN&offset="+ToString(offset)+"&length="+ToString(actual)+"&user.name="+Uri.escape(user);
     const next=offset+(actual as int64);
     return new ReadPlan{Ok:true,Error:"",EncodedPath:encoded,Query:query,Offset:offset,Count:actual,NextOffset:next,Eof:next==expectedLength};
 }
@@ -161,11 +161,11 @@ pub fn ReadWindowLocal(nameNode:string,dataNode:string,nameNodeRpc:string,path:s
     if(!plan.Ok){return ReadFailure(plan.Error,0,false);}
     if(plan.Count==0){return new ReadResult{Ok:true,Error:"",Status:0,UnknownOutcome:false,Data:Bytes.New(0),Offset:offset,NextOffset:offset,Eof:true};}
     const deadline=Time.NowUs()+(timeoutMs as int64)*1000;
-    const metadata=http.FetchBytesBounded("GET","http://"+nameNode+plan.EncodedPath+plan.Query+"&noredirect=true",Map.New(),Bytes.New(0),nameNode,timeoutMs,16384+65536);
+    const metadata=WangHttp.FetchBytesBounded("GET","http://"+nameNode+plan.EncodedPath+plan.Query+"&noredirect=true",Map.New(),Bytes.New(0),nameNode,timeoutMs,16384+65536);
     if(!metadata.TransportOk){return ReadFailure("namenode_transport",metadata.Response.Status,metadata.UnknownOutcome);}
     if(metadata.Response.Status!=200||!Mime(metadata.Response.Headers,"application/json")||!ValidateDataLocation(metadata.Response.Body,"http",dataNode,plan.EncodedPath,nameNodeRpc,user,offset,plan.Count)){return ReadFailure("location_rejected",metadata.Response.Status,false);}
     const remaining=(deadline-Time.NowUs())/1000;if(remaining<1){return ReadFailure("deadline",0,false);}
-    const data=http.FetchBytesBounded("GET","http://"+dataNode+plan.EncodedPath+plan.Query+"&namenoderpcaddress="+uri.escape(nameNodeRpc),Map.New(),Bytes.New(0),dataNode,remaining as int32,plan.Count+65536);
+    const data=WangHttp.FetchBytesBounded("GET","http://"+dataNode+plan.EncodedPath+plan.Query+"&namenoderpcaddress="+Uri.escape(nameNodeRpc),Map.New(),Bytes.New(0),dataNode,remaining as int32,plan.Count+65536);
     if(!data.TransportOk){return ReadFailure("datanode_transport",data.Response.Status,data.UnknownOutcome);}
     if(data.Response.Status!=200||!Mime(data.Response.Headers,"application/octet-stream")||data.Response.Body.Len()!=plan.Count){return ReadFailure("window_mismatch",data.Response.Status,false);}
     return new ReadResult{Ok:true,Error:"",Status:200,UnknownOutcome:false,Data:data.Response.Body,Offset:offset,NextOffset:plan.NextOffset,Eof:plan.Eof};
@@ -177,7 +177,7 @@ pub class DirectoryBatchCursor { readonly Ok:bool; readonly Error:string; readon
 pub class DirectoryBatchResult { Ok:bool; Error:string; Status:int64; UnknownOutcome:bool; Files:List<FileStatus>; RemainingEntries:int32; Next:DirectoryBatchCursor; }
 fn safeSuffix(value:string,allowEmpty:bool)->bool{return SafeText(value,1024,allowEmpty)&&value!="."&&value!=".."&&!value.Contains("/")&&!value.Contains("\\");}
 fn batchAuthority(authority:string)->bool{
-    if(!SafeIdentity(authority,260,true)||authority!=authority.ToLower()){return false;}const address=uri.parse("https://"+authority);
+    if(!SafeIdentity(authority,260,true)||authority!=authority.ToLower()){return false;}const address=Uri.parse("https://"+authority);
     if(!address.ok||address.host==""||address.host.StartsWith("[")||address.path!=""||address.has_query||address.has_fragment){return false;}
     if(address.port==""){return authority==address.host;}const port=Decimal(address.port);return port>=1&&port<=65535&&authority==address.host+":"+ToString(port);
 }
@@ -194,7 +194,7 @@ pub fn BeginListStatusBatch(authority:string,path:string,user:string,startAfter:
 }
 fn validBatchCursor(cursor:DirectoryBatchCursor)->bool{return cursor.Ok&&cursor.seal=="checked-directory-batch"&&batchAuthority(cursor.Authority)&&EncodedPath(cursor.Path)!=""&&SafeIdentity(cursor.User,64,false)&&safeSuffix(cursor.StartAfter,true)&&cursor.MaxEntries>=1&&cursor.MaxEntries<=256&&cursor.SeenEntries>=0&&cursor.ScopeId==batchScopeId(cursor.Authority,cursor.Path,cursor.User,cursor.MaxEntries);}
 pub fn PrepareListStatusBatchTarget(cursor:DirectoryBatchCursor)->string{
-    if(!validBatchCursor(cursor)||cursor.Complete){return "";}var target=EncodedPath(cursor.Path)+"?op=LISTSTATUS_BATCH&user.name="+uri.escape(cursor.User);if(cursor.StartAfter!=""){target+="&startAfter="+uri.escape(cursor.StartAfter);}
+    if(!validBatchCursor(cursor)||cursor.Complete){return "";}var target=EncodedPath(cursor.Path)+"?op=LISTSTATUS_BATCH&user.name="+Uri.escape(cursor.User);if(cursor.StartAfter!=""){target+="&startAfter="+Uri.escape(cursor.StartAfter);}
     if(target.AsBytes().Len()+cursor.Authority.AsBytes().Len()+9>4096){return "";}return target;
 }
 fn batchFailure(code:string,status:int64,uncertain:bool)->DirectoryBatchResult{return new DirectoryBatchResult{Ok:false,Error:code,Status:status,UnknownOutcome:uncertain,Files:List.New(),RemainingEntries:-1,Next:badBatchCursor(code)};}
@@ -235,16 +235,16 @@ fn createRpc(value:string)->bool{
 pub fn PrepareCreate(path:string,user:string,rpc:string,count:int32)->CreatePlan{
     const encoded=EncodedPath(path);
     if(path=="/"||encoded==""||encoded!="/webhdfs/v1"+path||!SafeIdentity(user,64,false)||!createRpc(rpc)||count<0||count>917504){return new CreatePlan{Ok:false,Error:"invalid_create_scope",EncodedPath:"",NameTarget:"",DataTarget:"",FinalLocation:"",User:"",Rpc:"",Count:0};}
-    const target=encoded+"?op=CREATE&user.name="+uri.escape(user)+"&permission=600&overwrite=false&createparent=false&createflag=CREATE";
-    return new CreatePlan{Ok:true,Error:"",EncodedPath:encoded,NameTarget:target+"&noredirect=true",DataTarget:target+"&namenoderpcaddress="+uri.escape(rpc),FinalLocation:"hdfs://"+rpc+encoded.Substr(11,encoded.Len()-11),User:user,Rpc:rpc,Count:count};
+    const target=encoded+"?op=CREATE&user.name="+Uri.escape(user)+"&permission=600&overwrite=false&createparent=false&createflag=CREATE";
+    return new CreatePlan{Ok:true,Error:"",EncodedPath:encoded,NameTarget:target+"&noredirect=true",DataTarget:target+"&namenoderpcaddress="+Uri.escape(rpc),FinalLocation:"hdfs://"+rpc+encoded.Substr(11,encoded.Len()-11),User:user,Rpc:rpc,Count:count};
 }
 pub fn ValidateCreateLocation(data:bytes,scheme:string,authority:string,path:string,user:string,rpc:string,count:int32)->bool{
     const plan=PrepareCreate(path,user,rpc,count);if(!plan.Ok||!(scheme=="http"||scheme=="https")||authority==""){return false;}
     const doc=ParseDocument(data,16384);if(!doc.Ok||Json.Len(doc.Value)!=1||!TextField(doc.Value,"Location",4096,false)){return false;}
-    const location=Json.AsString(Json.Get(doc.Value,"Location"));const address=uri.parse(location);var actual=address.host;if(address.port!=""){actual+=":"+address.port;}
+    const location=Json.AsString(Json.Get(doc.Value,"Location"));const address=Uri.parse(location);var actual=address.host;if(address.port!=""){actual+=":"+address.port;}
     if(!address.ok||address.scheme!=scheme||address.has_fragment||!address.has_query||actual!=authority||address.path!=plan.EncodedPath||!location.StartsWith(scheme+"://"+authority+"/")){return false;}
     if(address.query.StartsWith("&")||address.query.EndsWith("&")||address.query.Contains("&&")){return false;}
-    const fields=uri.form(address.query,7);if(!fields.ok||fields.pairs.Len()!=7){return false;}
+    const fields=Uri.form(address.query,7);if(!fields.ok||fields.pairs.Len()!=7){return false;}
     const known:Map<string,string> = Map.New();for i in 0..fields.pairs.Len(){const pair=fields.pairs.Get(i);if(!pair.has_equals||known.Has(pair.key)){return false;}known.Set(pair.key,pair.value);}
     return known.Has("op")&&known.Get("op")=="CREATE"&&known.Has("user.name")&&known.Get("user.name")==user&&known.Has("permission")&&known.Get("permission")=="600"&&known.Has("overwrite")&&known.Get("overwrite")=="false"&&known.Has("createparent")&&known.Get("createparent")=="false"&&known.Has("createflag")&&known.Get("createflag")=="CREATE"&&known.Has("namenoderpcaddress")&&known.Get("namenoderpcaddress")==rpc;
 }
@@ -258,12 +258,12 @@ pub fn CreateFileLocal(nameNode:string,dataNode:string,rpc:string,path:string,us
     const plan=PrepareCreate(path,user,rpc,body.Len());
     if(!plan.Ok||!LocalEndpoint(nameNode)||!LocalEndpoint(dataNode)||nameNode==dataNode||timeoutMs<1||timeoutMs>60000){return createFailure("invalid_local_scope",0,false,false);}
     const deadline=Time.NowUs()+(timeoutMs as int64)*1000;
-    const metadata=http.FetchBytesBounded("PUT","http://"+nameNode+plan.NameTarget,Map.New(),Bytes.New(0),nameNode,timeoutMs,81920);
+    const metadata=WangHttp.FetchBytesBounded("PUT","http://"+nameNode+plan.NameTarget,Map.New(),Bytes.New(0),nameNode,timeoutMs,81920);
     if(!metadata.TransportOk){return createFailure("namenode_transport",metadata.Response.Status,metadata.UnknownOutcome,false);}
     if(metadata.Response.Status!=200||!Mime(metadata.Response.Headers,"application/json")||!ValidateCreateLocation(metadata.Response.Body,"http",dataNode,path,user,rpc,body.Len())){return createFailure("location_rejected",metadata.Response.Status,false,false);}
     const remaining=(deadline-Time.NowUs())/1000;if(remaining<1){return createFailure("deadline",0,false,false);}
     const headers:Map<string,string> = Map.New();headers.Set("Content-Type","application/octet-stream");
-    const reply=http.FetchPutBytesWithContinueLocal("http://"+dataNode+plan.DataTarget,headers,body,dataNode,remaining as int32,65536);
+    const reply=WangHttp.FetchPutBytesWithContinueLocal("http://"+dataNode+plan.DataTarget,headers,body,dataNode,remaining as int32,65536);
     if(!reply.TransportOk){return createFailure("datanode_transport",reply.Response.Status,reply.UnknownOutcome,reply.UnknownOutcome);}
     if(!ValidateCreateReceipt(reply.Response.Headers,reply.Response.Status,reply.Response.Body.Len(),path,user,rpc,body.Len())){return createFailure("create_receipt_rejected",reply.Response.Status,true,true);}
     return new CreateResult{Ok:true,Error:"",Status:201,UnknownOutcome:false,DataAttempted:true,AcceptedBytes:body.Len()};

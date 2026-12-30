@@ -38,16 +38,16 @@ Caller explicitly chooses both root/child pairs at their same immutable
 respective source:
 
 ```toml
-hdfs = { git = "https://github.com/neko233-com/wang-hdfs", branch = "main" }
-hdfs_https = { git_package = { origin = "https://github.com/neko233-com/wang-hdfs", branch = "main", subdir = "https" } }
-http = { git = "https://github.com/neko233-com/wang-http", branch = "main" }
-https = { git_package = { origin = "https://github.com/neko233-com/wang-http", branch = "main", subdir = "https" } }
+Hdfs = { git = "https://github.com/neko233-com/wang-hdfs", branch = "main" }
+HdfsHttps = { git_package = { origin = "https://github.com/neko233-com/wang-hdfs", branch = "main", subdir = "https" } }
+WangHttp = { git = "https://github.com/neko233-com/wang-http", branch = "main" }
+WangHttps = { git_package = { origin = "https://github.com/neko233-com/wang-http", branch = "main", subdir = "https" } }
 ```
 
 Exact reviewed declaring lock HTTP pin
 `10438542735efc1cada32c6839fe6da36e35032d`.
-Install `wang get . --install hdfs_https --commit <reviewed HDFS SHA>
---install https --commit 10438542735efc1cada32c6839fe6da36e35032d --reachable`.
+Install `wang get . --install HdfsHttps --commit <reviewed HDFS SHA>
+--install WangHttps --commit 10438542735efc1cada32c6839fe6da36e35032d --reachable`.
 Child must not record self-referential future root lock; consumer owns
 v3. Only supported secure native x86_64-unknown-linux-musl using explicitly
 reviewed TLS static archive and matching libunwind. No implicit archive
@@ -172,3 +172,8 @@ No physical x64 throughput, live cluster, cloud credentials, other targets
 or VM/WBC TLS claim. Reproduce using reviewed absolute compiler and
 `CWANG=0 WANG_GATE_PREPARE_PEER=1 WANG_HDFS_NATIVE_PROFILE=stream bash scripts/RunNativeGate.sh 15b464a8048aa05eff9f8b9b8f13a38a099f7991`
 from this HTTPS child; independent test tools only, no application dependency.
+
+## Canonical migration receipt
+
+Current source requires PascalCase aliases `Hdfs`, `HdfsHttps`, `WangHttp`, `WangHttps`. Historical lower-alias dependency examples and old HTTP pins above remain historical proof only; current exact HTTP source efa2511f6d8a63b89f3a1be14b043e4e487c2206. CWANG=0 Mac retirement compiler19f2689062bb: root strict ownership clean, 9/9 existing local synthetic VM tests, optional HTTPS local same-candidate graph 11/452/66 ownership clean. No actual cloud/service or new native/TLS peer acceptance.
+Existing external private owner/reflection/transport denial probes passed on canonical local graph; no network.

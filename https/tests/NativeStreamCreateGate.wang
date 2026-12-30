@@ -1,12 +1,12 @@
-import hdfs_https;
-import fs;
+import HdfsHttps;
+import FileSystem;
 fn main(){
  const args=Os.Args();AssertEq(args.Len(),3);const mode=args[0];const nn=args[1];const dn=args[2];
- var name="nn.fixture";var data="dn.fixture";var nameCa=Crypto.HexDecodeBytes(fs.read_bytes("nn.der"));var dataCa=Crypto.HexDecodeBytes(fs.read_bytes("dn.der"));if(mode=="wrong_nn_ca"){nameCa=dataCa;}if(mode=="wrong_dn_ca"){dataCa=nameCa;}
+ var name="nn.fixture";var data="dn.fixture";var nameCa=Crypto.HexDecodeBytes(FileSystem.read_bytes("nn.der"));var dataCa=Crypto.HexDecodeBytes(FileSystem.read_bytes("dn.der"));if(mode=="wrong_nn_ca"){nameCa=dataCa;}if(mode=="wrong_dn_ca"){dataCa=nameCa;}
  var dataHost=data+":"+dn.Split(":")[1];if(mode=="scope"){dataHost="other.fixture:"+dn.Split(":")[1];}
  var length:int64=1048577;if(mode=="size_mismatch"){length=length+1;}
  var source="source.bin";if(mode=="missing"){source="missing.bin";}
- const reply=hdfs_https.CreateFileFromHeldSourceVerified(name+":"+nn.Split(":")[1],nn,name,nameCa,dataHost,dn,data,dataCa,"nn:8020","/data/file","fixture",source,length,1700);
+ const reply=HdfsHttps.CreateFileFromHeldSourceVerified(name+":"+nn.Split(":")[1],nn,name,nameCa,dataHost,dn,data,dataCa,"nn:8020","/data/file","fixture",source,length,1700);
  Assert(reply.SourceClosed);
  if(mode=="valid"||mode=="final_only"){Assert(reply.Ok&&reply.DataAttempted&&!reply.UnknownOutcome);AssertEq(reply.AcceptedBytes,length);}
  else if(mode=="wrong_final"||mode=="exists"||mode=="truncate"||mode=="source_after_head"){Assert(!reply.Ok&&reply.DataAttempted&&reply.UnknownOutcome);AssertEq(reply.AcceptedBytes,0);}
