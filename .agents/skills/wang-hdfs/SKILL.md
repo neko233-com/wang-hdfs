@@ -37,7 +37,7 @@ in README. Generate bilingual API via tools/GenerateApi.py --wang-root
   order, no auto-pagination or snapshot; NameNode dfs.ls.limit controls
   actual server size. Only synthetic loopback local. `DirectoryBatch.test.wang`
   VM/native and `integration/RunBatchPeer.py`, external private cursor gate.
-- `hdfs_https.ListStatusBatchVerified`: one cursor-bound authenticated
+- `HdfsHttps.ListStatusBatchVerified`: one cursor-bound authenticated
   NameNode TLS request, shared strict progress, no implicit pagination or
   DataNode redirect; synthetic native10/10, batch profile.
 
@@ -51,3 +51,5 @@ in README. Generate bilingual API via tools/GenerateApi.py --wang-root
 - Never silently set `CWANG=1` or retry using a hosted toolchain after a stock failure. Unset transitional behavior or a link-only artifact is not proof of stock native execution. Report unsupported targets and actual gaps honestly.
 - `CWANG=1` is restricted to an explicitly selected user-supplied foreign C ABI, dynamic library or external provider. Current official adapters that still need a separately supplied archive may have explicitly selected `CWANG=1` transitional compatibility receipts only; this is not final/default acceptance. Keep exact pins and do not broaden runtime/platform claims.
 <!-- /wang-cwang-policy:v2 -->
+
+- Exact canonical current source d49da6a85ff277a5a99287ebf27b4c5862675151, HTTP efa2511; CWANG=0 strict retirement19f primary root 9/9 local VM actual and HTTPS local graph 11/452/66 ownership clean. Historical native/cloud/service proofs stay version-scoped.
